@@ -229,7 +229,7 @@ const KIND = ["Greens", "Fairways", "Rough"];
 // klipperen … skifter man fra fairway til forklæder, skal man huske at stille højden"): hver opgave har en klippehøjde, og
 // klipperen har sin egen indstilling, som bliver stående fra opgave til opgave. Klipper man i en forkert højde, tæller
 // strækningen ikke som rigtigt klippet – og klipper man for lavt, bliver græsset gult.
-const HOC_ZONE = { 0: 46, 1: 10, 2: 14, 3: 4, 4: 10, 5: 14, 6: 46 };            // rough · forklæde · fairway · green · teested (mm)
+const HOC_ZONE = { 0: 46, 1: 10, 2: 14, 3: 4, 4: 10, 5: 25, 6: 46 };            // rough · forklæde · fairway · green · teested (mm)
 const HOC_MACH = [{ lo: 2, hi: 12, st: 0.5, def: 6 }, { lo: 6, hi: 30, st: 1, def: 18 }, { lo: 20, hi: 100, st: 2, def: 60 }];   // greens-, fairway- og roughklipperen
 function reqHoc(job, zone) { const h = job && (+job.hoc_mm || +HOCS[job.id]); if (h > 0) return h; return HOC_ZONE[zone] !== undefined ? HOC_ZONE[zone] : HOC_ZONE[[3, 2, 0][job ? job.kind : 1]]; }
 function hocTxt(h) { return String(h).replace(".", ",") + " mm"; }
@@ -546,13 +546,14 @@ function startMowing(map, job, practice) {
   { const dn = me ? me.jobs_done : 0, rk = rankOf(dn), nm = id.name || "Greenkeeper";
     document.getElementById("whoNm").textContent = nm; document.getElementById("whoAv").textContent = initials(nm);
     document.getElementById("whoTt").textContent = rk.name + (dn ? " · " + dn + " klip" : ""); }
-  M.req = reqHoc(job, map.zone);
+  // banens egen klippehøjde står i kortet fra pc-spillet (halve millimeter); ellers serverens tal eller zonens faste højde
+  M.req = map.hoc > 0 && !practice ? Math.round(map.hoc * 2) / 2 : reqHoc(job, map.zone);
   { const r = HOC_MACH[map.kind] || HOC_MACH[1]; M.hoc = Math.max(r.lo, Math.min(r.hi, +store.get("hoc_" + map.kind, r.def) || r.def)); }
   showHoc();
   { const ln = (a, b) => `<div class="ln"><span>${a}</span><b>${b}</b></div>`;
     document.getElementById("jobcardB").innerHTML = `<div class="ttl">${esc(job.title)}</div>`
       + ln("Fra", esc(job.poster_name || (practice ? "Klubbens øvebane" : "–")))
-      + ln("Skal klippes", KIND[map.kind] || "–")
+      + ln("Skal klippes", map.zone === 5 ? "Fodboldbanen" : KIND[map.kind] || "–")
       + ln("Klippehøjde", hocTxt(M.req))
       + (job.area_m2 ? ln("Areal", Math.round(job.area_m2).toLocaleString("da-DK") + " m²") : "")
       + ln("Klipper", `${esc(mw.name)} (${String(mw.w).replace(".", ",")} m)`)
