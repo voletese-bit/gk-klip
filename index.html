@@ -125,6 +125,15 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line2);b
 #lineq{position:absolute;left:12px;top:calc(84px + var(--safe-t));font-size:13px;font-weight:700;color:#f3efd8;text-shadow:0 1px 3px #000}
 #mini{position:absolute;right:12px;top:calc(64px + var(--safe-t));border:1px solid #ffffff40;border-radius:6px;background:#0008;image-rendering:pixelated}
 .hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+/* 25.12.2026: opsætningen på køresiden – ét panel med det hele, og hele opstillingen kan spejlvendes til venstre hånd */
+#setup{position:absolute;left:14px;right:14px;top:calc(120px + var(--safe-t));display:none;background:#0b140eee;border:1px solid #f2c86055;border-radius:16px;padding:14px 14px 10px;box-shadow:0 10px 40px #000a}
+#setup h3{margin:0 0 8px;font:800 15px/1 var(--cond);letter-spacing:.14em;color:#f2c860}
+#setup .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #ffffff14}
+#setup .row b{font-size:14px;color:#f2f6ee} #setup .row small{display:block;font-size:11.5px;color:#a9b6a6;font-weight:500;margin-top:2px}
+#setup .row .btn{min-width:118px;text-align:center}
+#mow.left #stick{left:auto;right:22px}
+#mow.left #mowbtns{right:auto;left:12px;align-items:flex-start}
+#mow.left #deckBtn{right:auto;left:16px}
 </style>
 </head>
 <body>
@@ -148,10 +157,18 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line2);b
   <div id="stick"><div id="knob"></div></div>
   <div id="mowbtns">
     <button class="btn ghost small" id="hBtn" style="background:#0a120d99;display:none">Højder: lidt</button>
-    <button class="btn ghost small" id="autoBtn" style="background:#0a120d99">Automatik: til</button>
-    <button class="btn ghost small" id="camBtn" style="background:#0a120d99">Kamera</button>
+    <button class="btn ghost small" id="setBtn" style="background:#0a120d99">⚙ Opsætning</button>
     <div id="zoom"><button class="btn ghost" id="zOut" style="background:#0a120d99">−</button><button class="btn ghost" id="zIn" style="background:#0a120d99">+</button></div>
     <button class="btn" id="mowDone">Aflever</button>
+  </div>
+  <div id="setup">
+    <h3>OPSÆTNING</h3>
+    <div class="row"><div><b>Klippeenheder</b><small>Automatik sænker og løfter selv. Uden automatik gør du det selv – og kan klippe forkert.</small></div><button class="btn ghost small" id="autoBtn">Automatik: til</button></div>
+    <div class="row"><div><b>Kant</b><small>Hvor langt du må klippe ud over kanten, før græsset bliver gult. Jo mindre, jo flere point.</small></div><button class="btn ghost small" id="tolBtn">Fri kant</button></div>
+    <div class="row"><div><b>Fart</b><small>Rolig fart giver bløde sving og præcise kanter.</small></div><button class="btn ghost small" id="spdBtn">Fart: normal</button></div>
+    <div class="row"><div><b>Kamera</b><small>Zoom helt ned med + for præcisionsklip.</small></div><button class="btn ghost small" id="camBtn">Kamera</button></div>
+    <div class="row"><div><b>Hånd</b><small>Bytter om på styrepind og knapper.</small></div><button class="btn ghost small" id="handBtn">Højre hånd</button></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn small" id="setClose">Færdig</button></div>
   </div>
   <button id="deckBtn" class="deck on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 15h16M6 15v3M18 15v3M9 15V9h6v6"/><path id="deckArrow" d="M12 3v4M9.5 5.5 12 3l2.5 2.5"/></svg><span id="deckTxt">Klipper</span></button>
 </div>
@@ -520,6 +537,32 @@ function stamp(x0, y0, x1, y1) {
   if (changed) M.dirty = true;
 }
 
+// Kanten: hvor langt klippeenhedens yderkant er ude over det, der skal klippes. Opgavens felter er 0,5 m – kanten regnes
+// glat imellem dem (samme glatte kant, som banen tegnes med), så der kan måles i centimeter.
+function tgtAt(x, y) {
+  const m = M.map, u = x / m.cell - 0.5, v = y / m.cell - 0.5, i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0;
+  const ind = (i, j) => { if (i < 0 || j < 0 || i >= m.W || j >= m.H) return 0; const c = m.cells[j * m.W + i]; return (c & 7) === m.zone && !(c & 16) ? 1 : 0; };
+  return (ind(i0, j0) * (1 - fu) + ind(i0 + 1, j0) * fu) * (1 - fv) + (ind(i0, j0 + 1) * (1 - fu) + ind(i0 + 1, j0 + 1) * fu) * fv;
+}
+function edgeCheck(x0, y0, x1, y1) {
+  if (!TOL) return;                               // fri kant: ingen gule kanter
+  const L = Math.hypot(x1 - x0, y1 - y0); if (L < 1e-4) return;
+  const hw = M.mw.w / 2, px = -(y1 - y0) / L, py = (x1 - x0) / L, tol = TOL / 100;
+  for (const sd of [-1, 1]) {
+    const ex = x1 + px * hw * sd, ey = y1 + py * hw * sd, s = tgtAt(ex, ey);
+    if (s >= 0.5) continue;
+    const out = (0.5 - s) * M.map.cell;           // så langt ude over kanten (m)
+    if (out <= tol) continue;
+    M.yelM = (M.yelM || 0) + L;
+    if (M.yg) { M.yg.beginPath(); M.yg.arc(ex * M.yppm, ey * M.yppm, Math.max(1.2, 0.22 * M.yppm), 0, 6.283); M.yg.fill(); M.yelDirty = true; }
+  }
+}
+// Præcisionspoint for en klipning: arealet, ganget med kantens sværhedsgrad, minus 2 % for hver meter gul kant (mindst 20 %)
+function precPoints() {
+  const m2 = M.cutN * M.map.cell * M.map.cell;
+  return Math.round(m2 / 10 * TOLMUL[TOL] * Math.max(0.2, 1 - (M.yelM || 0) * 0.02));
+}
+
 // Styrepinden: peg i den retning, klipperen skal køre (længden = farten)
 const stick = document.getElementById("stick"), knob = document.getElementById("knob");
 let joy = { x: 0, y: 0, id: null };
@@ -562,12 +605,35 @@ function setDeck(on) {
 // så man også kan komme til at lave fejl"): med automatik sænker klippeenhederne sig selv, når maskinen kører ind på det, der
 // skal klippes, og løfter sig, når den kører ud igen. Uden automatik gør man det selv på den store knap – og kan klippe forkert.
 let AUTO = store.get("auto", 1) ? 1 : 0;
+// Opsætningen (Dennis 25.12.2026: "sjovt for en på 8, men også for en voksen, der vil have det mere avanceret … og redigerbart,
+// hvis man er højre- eller venstrehåndet"). Fra start er alt sat til det nemmeste; resten vælger man selv til.
+//  · Kant: "fri" (ingen gule kanter) eller 10 … 1 cm – jo mindre, jo flere præcisionspoint, men klipper du længere ud over
+//    kanten end det, bliver græsset gult dér.
+//  · Fart: rolig, normal eller hurtig.  · Hånd: højre eller venstre (styrepind og knapper bytter side).
+const TOLMUL = [1.0, 4.0, 3.2, 2.6, 2.2, 1.9, 1.7, 1.5, 1.4, 1.3, 1.2];   // [fri, 1 cm, 2 cm … 10 cm]
+let TOL = Math.max(0, Math.min(10, store.get("tol", 0) | 0)), SPD = Math.max(0, Math.min(2, store.get("spd", 1) | 0)), LEFT = store.get("left", 0) ? 1 : 0;
+const SPDN = ["rolig", "normal", "hurtig"], SPDF = [0.45, 0.75, 1.0];
+function mulTxt(t) { return "×" + TOLMUL[t].toFixed(1).replace(".", ","); }
+function applySetup() {
+  document.getElementById("tolBtn").textContent = TOL ? `${TOL} cm  ·  ${mulTxt(TOL)}` : "Fri kant  ·  ×1,0";
+  document.getElementById("spdBtn").textContent = "Fart: " + SPDN[SPD];
+  document.getElementById("handBtn").textContent = LEFT ? "Venstre hånd" : "Højre hånd";
+  mowEl.classList.toggle("left", !!LEFT);
+}
+document.getElementById("setBtn").onclick = () => { const e = document.getElementById("setup"); e.style.display = e.style.display === "block" ? "none" : "block"; };
+document.getElementById("setClose").onclick = () => { document.getElementById("setup").style.display = "none"; };
+document.getElementById("tolBtn").onclick = () => {
+  if (M && M.cutN > 0) { say("Kanten vælges, før du begynder at klippe – den kan ikke ændres midt i en opgave."); return; }
+  TOL = TOL === 0 ? 10 : TOL === 1 ? 0 : TOL - 1; store.set("tol", TOL); applySetup();
+};
+document.getElementById("spdBtn").onclick = () => { SPD = (SPD + 1) % 3; store.set("spd", SPD); applySetup(); };
+document.getElementById("handBtn").onclick = () => { LEFT = LEFT ? 0 : 1; store.set("left", LEFT); applySetup(); };
 function applyAuto() {
   document.getElementById("autoBtn").textContent = "Automatik: " + (AUTO ? "til" : "fra");
   document.getElementById("deckBtn").style.opacity = AUTO ? "0.55" : "1";
 }
 document.getElementById("autoBtn").onclick = () => { AUTO = AUTO ? 0 : 1; store.set("auto", AUTO); applyAuto(); say(AUTO ? "Automatik: klippeenhederne sænker og løfter sig selv." : "Du styrer selv: tryk på den store knap for at sænke og hæve klippeenhederne."); };
-applyAuto();
+applyAuto(); applySetup();
 function autoDeck(dt) {
   if (!AUTO || !M) return;
   const m = M.map, ax = M.x + Math.cos(M.h) * 0.6, ay = M.y + Math.sin(M.h) * 0.6;
@@ -627,6 +693,7 @@ function frame(t) {
   { const tr = terrainAt(M.x, M.y), gr = tr.gx * Math.cos(M.h) + tr.gy * Math.sin(M.h); want *= Math.max(0.55, Math.min(1.2, 1 - gr * 2.2 * Math.sign(want || 1))); }
   autoDeck(dt);
   if (!M.deck && M.pendRun) { let d = M.h - M.pendRun.h; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; if (Math.abs(d) > 0.9) { M.run = M.pendRun; M.pendRun = null; endRun(d); } }
+  want *= SPDF[SPD] / 0.75;                      // valgt fart (rolig · normal · hurtig)
   if (!M.deck) want *= 1.3;                      // med klippeenhederne oppe kører den lidt hurtigere
   M.v += (want - M.v) * Math.min(1, dt * 3);
   if (Math.abs(M.v) > 0.02) {
@@ -637,6 +704,7 @@ function frame(t) {
         stamp(M.x, M.y, nx, ny);
         runTrack(M.x, M.y, nx, ny, M.v > 0.05 && M.cutN >= cut0);
         maskSeg(M.x, M.y, nx, ny);
+        edgeCheck(M.x, M.y, nx, ny);
       }
       M.x = nx; M.y = ny;
       const lp = M.pts.length ? M.pts[M.pts.length - 1] : null;
@@ -706,7 +774,7 @@ function applyCam() {
 }
 function zoom3(f) {
   if (!G3) return;
-  if (camMode === 3) G3.distHi = Math.max(12, Math.min(80, G3.distHi * f));
+  if (camMode === 3) G3.distHi = Math.max(4.5, Math.min(80, G3.distHi * f));   // helt ned til præcisionsklip
   else if (camMode === 1) G3.dist = Math.max(3, Math.min(45, G3.dist * f));
   else { G3.fov1 = Math.max(40, Math.min(95, G3.fov1 * f)); G3.cam.fov = G3.fov1; G3.cam.updateProjectionMatrix(); }
 }
@@ -721,6 +789,8 @@ function maskInit() {
   const g = c.getContext("2d");
   g.lineCap = "round"; g.lineJoin = "round";
   M.mask = c; M.mg = g; M.ppm = ppm; M.maskDirty = true; M.maskAt = 0;
+  { const yp = Math.max(2, Math.min(5, Math.sqrt(1.0e6 / (Wm * Hm)))); const yc = document.createElement("canvas"); yc.width = Math.round(Wm * yp); yc.height = Math.round(Hm * yp);
+    M.yel = yc; M.yg = yc.getContext("2d"); M.yg.fillStyle = "#ffffff"; M.yppm = yp; M.yelDirty = true; M.yelM = M.yelM || 0; }
   // Fortsat klipning: tegn det kørte spor igen
   let p = null;
   for (const q of M.pts) { if (q && p) maskSeg(p[0], p[1], q[0], q[1]); p = q; }
@@ -743,7 +813,7 @@ float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
 vec2 warp(vec2 p) { return vec2(n(p * 0.31) + 0.5 * n(p * 0.9), n(p * 0.31 + vec2(17.3, 9.1)) + 0.5 * n(p * 0.9 + 4.7)) - 0.75; }
 // Banen ved et punkt: grundfarve, er det opgavens zone, er det klippet, og hvilken vej
-uniform sampler2D baseT, cellT, maskT; uniform vec2 WH; uniform float tz;
+uniform sampler2D baseT, cellT, maskT, yelT, zoneT; uniform vec2 WH; uniform float tz;
 void site(vec2 wp, out vec3 col, out float zone, out float cut, out vec2 dir, out float blocked) {
   col = vec3(0.235, 0.345, 0.165); zone = 0.0; cut = 0.0; dir = vec2(1.0, 0.0); blocked = 0.0;
   vec2 uq = (wp + warp(wp) * 1.2) / WH;          // kanterne mellem zonerne bølger som på en rigtig bane
@@ -751,8 +821,11 @@ void site(vec2 wp, out vec3 col, out float zone, out float cut, out vec2 dir, ou
   col = texture2D(baseT, vec2(uq.x, 1.0 - uq.y)).rgb;
   float cell = floor(texture2D(cellT, uq).r * 255.0 + 0.5);
   zone = mod(cell, 8.0); blocked = mod(floor(cell / 16.0), 2.0);
-  if (abs(zone - tz) < 0.5 && blocked < 0.5) {
-    vec2 uv = wp / WH;
+  // opgavens kant er glat og ligger præcis, hvor spillet måler den (ingen bølger her – ellers passer centimeterne ikke)
+  vec2 uv = wp / WH;
+  bool tg = uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0 && texture2D(zoneT, uv).r > 0.5;
+  if (tg) { zone = tz; blocked = 0.0; } else if (abs(zone - tz) < 0.5) zone = tz < 0.5 ? 1.0 : 0.0;
+  if (tg) {
     vec4 mk = texture2D(maskT, vec2(uv.x, 1.0 - uv.y));
     cut = mk.a;
     if (cut > 0.01) dir = normalize(mk.rg * 2.0 - 1.0 + vec2(1e-4));
@@ -773,12 +846,22 @@ void main() {
   vec2 vv = normalize(wp - cameraPosition.xz + vec2(1e-4));
   // Klippet græs ligger i klipperetningen: lyst, når man kigger samme vej, mørkt imod
   vec3 cc = cutC * (1.0 + 0.28 * dot(dir, vv));
-  float shag = 0.84 + 0.3 * n(wp * 3.3);
+  // 25.12.2026: pænere græs. De fine mønstre tones ud med afstanden (før flimrede de som tern, set oppefra), terrænet får
+  // blødt lys og skygge fra solen, så man fornemmer bakkerne, og farverne er løftet, så banen ser frisk og solbeskinnet ud.
+  float shag = mix(0.84 + 0.3 * n(wp * 3.3), 0.99, smoothstep(14.0, 38.0, d));
+  // det, der skal klippes, er lidt lysere og friskere end resten – så alle kan se, hvor opgaven ligger
+  if (abs(zone - tz) < 0.5 && blocked < 0.5) c *= vec3(1.10, 1.17, 0.94);
   c = mix(blocked > 0.5 ? c : c * shag, cc, cut);
-  float fine = n(wp * 11.0) * 0.55 + n(wp * 31.0) * 0.45;
-  c *= mix(0.82 + 0.3 * fine, 1.0, smoothstep(6.0, 40.0, d));
+  float a1 = 1.0 - smoothstep(10.0, 30.0, d), a2 = 1.0 - smoothstep(4.0, 12.0, d);
+  c *= 1.0 + (n(wp * 11.0) - 0.5) * 0.30 * a1 + (n(wp * 31.0) - 0.5) * 0.25 * a2;
   float big = n(wp * 0.07) * 0.6 + n(wp * 0.21) * 0.4;
   c *= 0.9 + 0.2 * big;
+  float h0 = n(wp * 0.045) * 0.65 + n(wp * 0.12) * 0.35;
+  float hx = n((wp + vec2(2.0, 0.0)) * 0.045) * 0.65 + n((wp + vec2(2.0, 0.0)) * 0.12) * 0.35 - h0;
+  float hz = n((wp + vec2(0.0, 2.0)) * 0.045) * 0.65 + n((wp + vec2(0.0, 2.0)) * 0.12) * 0.35 - h0;
+  c *= clamp(1.0 + (hx * 0.8 - hz * 0.6) * 5.5, 0.78, 1.22);
+  c = pow(c, vec3(0.86)) * 1.10;
+  { vec2 yuv = wp / WH; if (yuv.x > 0.0 && yuv.x < 1.0 && yuv.y > 0.0 && yuv.y < 1.0) c = mix(c, vec3(0.80, 0.72, 0.30), texture2D(yelT, vec2(yuv.x, 1.0 - yuv.y)).a * 0.9); }
   c = mix(c, fogC, smoothstep(fogN, fogF, d));
   gl_FragColor = vec4(c, 1.0);
 }`;
@@ -824,8 +907,8 @@ function init3() {
     scene.background = new THREE.Color(0xb7cfe0);
     scene.fog = new THREE.Fog(0xc4d6e2, 120, 600);
     const cam = new THREE.PerspectiveCamera(55, 1, 0.05, 2500);
-    scene.add(new THREE.HemisphereLight(0xeaf3ff, 0x44502e, 0.85));
-    const sun = new THREE.DirectionalLight(0xfff0d8, 1.05); sun.position.set(-70, 120, 50); scene.add(sun);
+    scene.add(new THREE.HemisphereLight(0xf2f7ff, 0x3a4a26, 0.78));
+    const sun = new THREE.DirectionalLight(0xffedc8, 1.25); sun.position.set(-70, 120, 50); scene.add(sun);
     const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
       vertexShader: "varying float vy; void main(){ vy = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
       fragmentShader: "varying float vy; void main(){ vec3 lo = vec3(0.80,0.86,0.89), hi = vec3(0.40,0.60,0.84); gl_FragColor = vec4(mix(lo, hi, smoothstep(0.0, 0.45, vy)), 1.0); }" });
@@ -912,10 +995,15 @@ function build3() {
   G.cellT.magFilter = G.cellT.minFilter = THREE.NearestFilter; G.cellT.needsUpdate = true;
   G.maskT = new THREE.CanvasTexture(M.mask);
   G.maskT.colorSpace = THREE.NoColorSpace; G.maskT.magFilter = THREE.LinearFilter; G.maskT.minFilter = THREE.LinearFilter; G.maskT.generateMipmaps = false;
+  // De gule kanter (klippet for langt ud over kanten) og opgavens glatte kant
+  if (G.yelT) G.yelT.dispose(); if (G.zoneT) G.zoneT.dispose();
+  G.yelT = new THREE.CanvasTexture(M.yel); G.yelT.magFilter = G.yelT.minFilter = THREE.LinearFilter; G.yelT.generateMipmaps = false;
+  { const zb = new Uint8Array(m.W * m.H); for (let i = 0; i < zb.length; i++) { const c = m.cells[i]; zb[i] = (c & 7) === m.zone && !(c & 16) ? 255 : 0; }
+    G.zoneT = new THREE.DataTexture(zb, m.W, m.H, THREE.RedFormat, THREE.UnsignedByteType); G.zoneT.magFilter = G.zoneT.minFilter = THREE.LinearFilter; G.zoneT.needsUpdate = true; }
   // Klippet græs: lysere og friskere end det uklippede (rough har ellers samme farve klippet og uklippet)
   const z = ZC[m.zone], rough = m.zone === 0 || m.zone === 6;
   const cutC = rough ? new THREE.Color(84 / 255, 122 / 255, 58 / 255) : new THREE.Color((z[1][0] + z[2][0]) / 510, (z[1][1] + z[2][1]) / 510, (z[1][2] + z[2][2]) / 510);
-  const shared = { baseT: { value: G.baseT }, cellT: { value: G.cellT }, maskT: { value: G.maskT }, WH: { value: new THREE.Vector2(Wm, Hm) }, tz: { value: m.zone },
+  const shared = { baseT: { value: G.baseT }, cellT: { value: G.cellT }, maskT: { value: G.maskT }, yelT: { value: G.yelT }, zoneT: { value: G.zoneT }, WH: { value: new THREE.Vector2(Wm, Hm) }, tz: { value: m.zone },
     fogC: { value: new THREE.Color(0xc4d6e2) } };
   const add = (o) => { G.scene.add(o); G.objs.push(o); return o; };
   // Jorden: én stor flade – banen i midten, rough udenom
@@ -940,13 +1028,16 @@ function build3() {
   G.blades.frustumCulled = false;
   // Træer rundt om banen: nåletræer og løvtræer i forskellige grønne
   const N = 190, o3 = new THREE.Object3D();
-  const coneG = new THREE.ConeGeometry(2.1, 5.5, 9); coneG.translate(0, 2.75, 0);
-  const cone2 = new THREE.ConeGeometry(1.6, 4.2, 9); cone2.translate(0, 5.6, 0);
-  const ballG = new THREE.IcosahedronGeometry(2.6, 1);
+  const coneG = new THREE.ConeGeometry(2.1, 5.5, 14); coneG.translate(0, 2.75, 0);
+  const cone2 = new THREE.ConeGeometry(1.6, 4.2, 14); cone2.translate(0, 5.6, 0);
+  const ballG = new THREE.IcosahedronGeometry(2.6, 2);
   const trunkG = new THREE.CylinderGeometry(0.22, 0.32, 3, 6); trunkG.translate(0, 1.5, 0);
-  const leafM = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+  const leafM = new THREE.MeshLambertMaterial({ color: 0xffffff });   // glatte kroner (før kantede)
+  const shadG = new THREE.CircleGeometry(1, 20); shadG.rotateX(-Math.PI / 2);
+  const shad = new THREE.InstancedMesh(shadG, new THREE.MeshBasicMaterial({ color: 0x0a1408, transparent: true, opacity: 0.30, depthWrite: false }), N * 2);
+  let ks = 0;
   const conif = new THREE.InstancedMesh(coneG, leafM, N), conif2 = new THREE.InstancedMesh(cone2, leafM, N);
-  const leafy = new THREE.InstancedMesh(ballG, leafM, N * 2), trunk = new THREE.InstancedMesh(trunkG, new THREE.MeshLambertMaterial({ color: 0x4a3a2a }), N * 3);
+  const leafy = new THREE.InstancedMesh(ballG, leafM, N * 4), trunk = new THREE.InstancedMesh(trunkG, new THREE.MeshLambertMaterial({ color: 0x4a3a2a }), N * 3);
   let kc = 0, kl = 0, kt = 0, tries = 0;
   const col = new THREE.Color();
   for (let i = 0; i < N * 2 && tries++ < 8000; ) {
@@ -954,6 +1045,9 @@ function build3() {
     if (x > -7 && x < Wm + 7 && zz > -7 && zz < Hm + 7) continue;
     i++;
     const s = 0.7 + Math.random() * 0.9, ry = Math.random() * 6;
+    o3.rotation.set(0, 0, 0);
+    // træets skygge på græsset (solen står i sydvest – skyggen falder mod nordøst)
+    if (ks < N * 2) { o3.position.set(x + 2.4 * s, 0.04, zz - 1.8 * s); o3.scale.set(3.6 * s, 1, 2.9 * s); o3.updateMatrix(); shad.setMatrixAt(ks++, o3.matrix); }
     o3.rotation.set(0, ry, 0);
     if (Math.random() < 0.5 && kc < N) {
       o3.position.set(x, 1.4 * s, zz); o3.scale.set(s, s * (0.9 + Math.random() * 0.4), s); o3.updateMatrix();
@@ -963,9 +1057,9 @@ function build3() {
       o3.position.set(x, 0, zz); o3.scale.set(s, s * 0.6, s);
     } else {
       // Løvtræ: to-tre kugler i en klump
-      const parts = 2 + (Math.random() < 0.5 ? 1 : 0);
+      const parts = 3 + (Math.random() < 0.5 ? 1 : 0);
       col.setHSL(0.22 + Math.random() * 0.08, 0.38 + Math.random() * 0.15, 0.2 + Math.random() * 0.08);
-      for (let p = 0; p < parts && kl < N * 2; p++) {
+      for (let p = 0; p < parts && kl < N * 4; p++) {
         o3.position.set(x + (Math.random() - 0.5) * 2.2 * s, (4.6 + Math.random() * 1.8) * s, zz + (Math.random() - 0.5) * 2.2 * s);
         const ss = s * (0.8 + Math.random() * 0.45); o3.scale.set(ss, ss * 0.85, ss); o3.updateMatrix();
         leafy.setMatrixAt(kl, o3.matrix); leafy.setColorAt(kl, col); kl++;
@@ -974,8 +1068,8 @@ function build3() {
     }
     o3.updateMatrix(); if (kt < N * 3) trunk.setMatrixAt(kt++, o3.matrix);
   }
-  conif.count = conif2.count = kc; leafy.count = kl; trunk.count = kt;
-  add(conif); add(conif2); add(leafy); add(trunk);
+  conif.count = conif2.count = kc; leafy.count = kl; trunk.count = kt; shad.count = ks;
+  add(shad); add(conif); add(conif2); add(leafy); add(trunk);
   // Maskinen: først en reserve, så spillets egen model, når den er hentet
   G.mower = add(new THREE.Group());
   G.mowerKind = m.kind;
@@ -1047,7 +1141,7 @@ function draw3() {
   }
   // Klippesporet sendes til grafikkortet højst 12 gange i sekundet (det er et stort billede)
   const now = performance.now();
-  if (M.maskDirty && now - M.maskAt > 80) { G.maskT.needsUpdate = true; M.maskDirty = false; M.maskAt = now; }
+  if (M.maskDirty && now - M.maskAt > 80) { G.maskT.needsUpdate = true; M.maskDirty = false; M.maskAt = now; if (M.yelDirty && G.yelT) { G.yelT.needsUpdate = true; M.yelDirty = false; } }
   const eye = new THREE.Vector3(), look = new THREE.Vector3();
   if (camMode === 2) {
     // Fra sædet (bag håndtaget på greensklipperen): kig frem og ned mod klippeenhederne
@@ -1081,7 +1175,8 @@ async function submit() {
   if (!M) return;
   const p = M.needN ? M.cutN / M.needN : 0;
   const lg = lineGrade();
-  if (!confirm(`Aflever med ${Math.floor(p * 100)} % klippet?` + (lg !== null ? `\nLige striber: ${lg} %` : "") + (M.practice ? "" : `\nDu får ca. ${kr(M.job.pay * p * (M.mw.own ? 1 : 0.7))}.`))) return;
+  const pp = precPoints(), yel = Math.round(M.yelM || 0);
+  if (!confirm(`Aflever med ${Math.floor(p * 100)} % klippet?` + (lg !== null ? `\nLige striber: ${lg} %` : "") + `\nPræcisionspoint: ${pp}  (kant: ${TOL ? TOL + " cm" : "fri"} ${mulTxt(TOL)}${TOL ? ", gul kant: " + yel + " m" : ""})` + (M.practice ? "" : `\nDu får ca. ${kr(M.job.pay * p * (M.mw.own ? 1 : 0.7))}.`))) return;
   const cutM2 = M.cutN * M.map.cell * M.map.cell;
   try {
     let r;
@@ -1096,7 +1191,8 @@ async function submit() {
       r = await api("job_submit", { id: M.job.id, strokes_b64: bytesToB64(u8), coverage: p, cut_m2: cutM2, mower: M.mw.id });
       store.set("prog_" + M.job.id, null);
     }
-    M = null; mowEl.style.display = "none";
+    store.set("prec", (store.get("prec", 0) | 0) + pp);
+    M = null; mowEl.style.display = "none"; document.getElementById("setup").style.display = "none";
     say(r.note ? r.note : `Godt klippet! ${kr(r.earned)} er sat ind på din konto`);
     render();
   } catch (e) { say(e.message); }
