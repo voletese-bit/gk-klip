@@ -138,7 +138,15 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line2);b
 #spd .btn.on{background:#f2c860;color:#10200e;border-color:#ffe6a6}
 #mow.left #spd{align-items:flex-start}
 /* 25.12.2026 (Dennis: "ens navn og titel skal vises, når man kører klipper – så man kan se, at det er dig, hvis du streamer eller tager billeder") */
-#who{position:absolute;left:12px;top:calc(112px + var(--safe-t));display:flex;align-items:center;gap:8px;background:#0a120dcc;border:1px solid #f2c86066;border-radius:999px;padding:4px 14px 4px 4px;pointer-events:none}
+/* 25.12.2026 (Dennis: opgavens tekst skal ikke stå øverst – den står på arbejdskortet, som åbnes med en knap under navnet) */
+#cardBtn{position:absolute;left:12px;top:calc(92px + var(--safe-t));background:#0a120dcc}
+#jobcard{position:absolute;left:14px;right:14px;top:calc(134px + var(--safe-t));display:none;background:#f4efe0;color:#1c2418;border-radius:14px;padding:14px 16px 10px;box-shadow:0 10px 40px #000a;z-index:5}
+#jobcard h3{margin:0 0 8px;font:800 15px/1 var(--cond);letter-spacing:.14em;color:#5b4a14}
+#jobcard .ttl{font:800 19px/1.15 var(--cond);margin-bottom:8px}
+#jobcard .ln{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid #1c241822;font-size:14px}
+#jobcard .ln span{color:#5a6455} #jobcard .ln b{text-align:right}
+#jobcard .row{padding-top:10px}
+#who{position:absolute;left:12px;top:calc(46px + var(--safe-t));display:flex;align-items:center;gap:8px;background:#0a120dcc;border:1px solid #f2c86066;border-radius:999px;padding:4px 14px 4px 4px;pointer-events:none}
 #who .av{width:30px;height:30px;border-radius:50%;background:#f2c860;color:#10200e;font:800 13px/30px var(--cond);text-align:center}
 #who b{display:block;font:800 13.5px/1.1 var(--cond);letter-spacing:.04em;color:#fff}
 #who small{display:block;font-size:10.5px;color:#f2c860;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
@@ -169,7 +177,9 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line2);b
   <canvas id="cv"></canvas>
   <canvas id="cv3"></canvas>
   <div id="hud"><button class="btn small ghost" id="mowBack" style="background:#0a120d99">‹</button><div class="bar"><i id="bar"></i></div><span class="pct" id="pct">0 %</span></div>
-  <div id="mowinfo"></div>
+  <div id="mowinfo" style="display:none"></div>
+  <button class="btn ghost small" id="cardBtn">📋 Arbejdskort</button>
+  <div id="jobcard"><h3>ARBEJDSKORT</h3><div id="jobcardB"></div><div class="row" style="justify-content:flex-end"><button class="btn small" id="cardClose">Luk</button></div></div>
   <div id="who"><div class="av" id="whoAv"></div><div><b id="whoNm"></b><small id="whoTt"></small></div></div>
   <div id="lineq"></div>
   <canvas id="mini"></canvas>
@@ -508,6 +518,15 @@ function startMowing(map, job, practice) {
   M.req = reqHoc(job, map.zone);
   { const r = HOC_MACH[map.kind] || HOC_MACH[1]; M.hoc = Math.max(r.lo, Math.min(r.hi, +store.get("hoc_" + map.kind, r.def) || r.def)); }
   showHoc();
+  { const ln = (a, b) => `<div class="ln"><span>${a}</span><b>${b}</b></div>`;
+    document.getElementById("jobcardB").innerHTML = `<div class="ttl">${esc(job.title)}</div>`
+      + ln("Fra", esc(job.poster_name || (practice ? "Klubbens øvebane" : "–")))
+      + ln("Skal klippes", KIND[map.kind] || "–")
+      + ln("Klippehøjde", hocTxt(M.req))
+      + (job.area_m2 ? ln("Areal", Math.round(job.area_m2).toLocaleString("da-DK") + " m²") : "")
+      + ln("Klipper", `${esc(mw.name)} (${String(mw.w).replace(".", ",")} m)`)
+      + ln("Løn", practice ? "Øvebane – ingen løn" : kr(job.pay) + (mw.own ? "" : " – klubben tager 30 %"));
+    document.getElementById("jobcard").style.display = "none"; }
   document.getElementById("mowinfo").textContent = `${job.title} · klip i ${hocTxt(M.req)} · ${mw.name} (${mw.w} m) · ${practice ? "øvebane" : kr(job.pay) + (mw.own ? "" : " – klubben tager 30 %")}`;
   mowEl.style.display = "block";
   document.getElementById("lineq").textContent = "";
@@ -662,6 +681,8 @@ function applySetup() {
   mowEl.classList.toggle("left", !!LEFT);
 }
 document.getElementById("setBtn").onclick = () => { const e = document.getElementById("setup"); e.style.display = e.style.display === "block" ? "none" : "block"; };
+document.getElementById("cardBtn").onclick = () => { const e = document.getElementById("jobcard"); e.style.display = e.style.display === "block" ? "none" : "block"; };
+document.getElementById("cardClose").onclick = () => { document.getElementById("jobcard").style.display = "none"; };
 document.getElementById("setClose").onclick = () => { document.getElementById("setup").style.display = "none"; };
 document.getElementById("tolBtn").onclick = () => {
   if (M && M.cutN > 0) { say("Kanten vælges, før du begynder at klippe – den kan ikke ændres midt i en opgave."); return; }
