@@ -318,7 +318,7 @@ async function renderWall() {
   }
   if (me && me.current) {
     const c = me.current;
-    h += `<h2>Din opgave</h2><div class="card"><div class="job"><div class="th">${stripeArt(c.kind, (c.id || "").charCodeAt(0) || 7)}</div><div class="grow"><span class="tag k${c.kind}">${KIND[c.kind]}</span><div class="t">${esc(c.title)}</div><div class="meta">${esc(c.poster_name)} · ${Math.round(c.area_m2).toLocaleString("da-DK")} m²</div><div class="meta">Klippehøjde: <b style="color:#f2c860">${hocTxt(reqHoc(c, [3, 2, 0][c.kind]))}</b></div></div>
+    h += `<h2>Din opgave</h2><div class="card"><div class="job"><div class="th">${stripeArt(c.kind, (c.id || "").charCodeAt(0) || 7)}</div><div class="grow"><span class="tag k${c.kind}">${KIND[c.kind]}</span><div class="t">${esc(c.title)}</div><div class="meta">${esc(c.poster_name)} · ${Math.round(c.area_m2).toLocaleString("da-DK")} m²</div>${/ mm/.test(c.title) ? "" : `<div class="meta">Klippehøjde: <b style="color:#f2c860">${hocTxt(reqHoc(c, [3, 2, 0][c.kind]))}</b></div>`}</div>
       <div class="act"><span class="pay">${kr(c.pay)}</span></div></div>
       <div class="row" style="margin-top:12px"><button class="btn grow" data-go="${c.id}">Fortsæt klipningen</button><button class="btn ghost small" data-drop="${c.id}">Opgiv</button></div></div>`;
   }
@@ -329,7 +329,7 @@ async function renderWall() {
     h += `<div class="card"><div class="job"><div class="th">${stripeArt(j.kind, (j.id || "").charCodeAt(1) || 11)}</div>
       <div class="grow">${isNew ? `<span class="tag new">Ny</span>` : ""}<span class="tag k${j.kind}">${KIND[j.kind]}</span><div class="t">${esc(j.title)}</div>
         <div class="meta">${esc(j.poster_name)} · ${Math.round(j.area_m2).toLocaleString("da-DK")} m² · sværhed${dots(diff)}</div>
-        <div class="meta">Klippehøjde: <b style="color:#f2c860">${hocTxt(reqHoc(j, [3, 2, 0][j.kind]))}</b> – stil den selv på klipperen</div>
+        ${/ mm/.test(j.title) ? `<div class="meta">Områder og højder står i titlen – stil selv klipperen om undervejs</div>` : `<div class="meta">Klippehøjde: <b style="color:#f2c860">${hocTxt(reqHoc(j, [3, 2, 0][j.kind]))}</b> – stil den selv på klipperen</div>`}
         <div class="meta">${mowerFor(j.kind).own ? "Din egen klipper" : "Klubbens låneklipper – klubben tager 30 %"}</div></div>
       <div class="act"><span class="pay">${kr(j.pay)}</span><button class="btn small" data-take="${j.id}" ${me && me.current ? "disabled" : ""}>Tag den</button></div></div></div>`;
   }
