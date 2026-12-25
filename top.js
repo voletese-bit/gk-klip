@@ -106,7 +106,7 @@ void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xz; gl_Position
 
 const TOP_FS = `
 precision highp float;
-uniform sampler2D terrT, grassT, maskT;
+uniform sampler2D terrT, grassT, maskT, yelT;
 uniform vec2 WH, CN, CG; uniform float cellM, hocC, tz, hRange, contour, ppm, time;
 uniform vec3 gs[11]; uniform float gm[11]; uniform vec4 guide; uniform float guideOn, roughMM;
 varying vec2 vP;
@@ -221,6 +221,8 @@ void main() {
   col *= 1.0 + (lines - 0.5) * 0.16 * fadeF * (1.0 - tall) * max(cut, leanS);
   // kanten til det uklippede (lidt skygge fra det høje græs ved siden af)
   col *= 1.0 - 0.12 * cut * (1.0 - smoothstep(0.6, 0.98, texture2D(maskT, vec2(wp.x / WH.x, 1.0 - wp.y / WH.y)).a)) * (1.0 - tall);
+  // gule kanter: klippet længere ud over kanten end den valgte kant, eller klippet for lavt (samme som i 3D-kameraerne)
+  col = mix(col, vec3(0.80, 0.72, 0.30), texture2D(yelT, vec2(wp.x / WH.x, 1.0 - wp.y / WH.y)).a * 0.9);
   // ---- bunker, vand, sti ----
   if (bl > 0.02) {
     vec3 bc;
@@ -401,7 +403,7 @@ function buildTop() {
   const rs = []; for (let i = 0; i < N; i += 7) if ((m.cells[i] & 7) === 0 && !(m.cells[i] & 16)) rs.push(T.gmm[i]);
   rs.sort((a, b) => a - b); const roughMed = rs.length ? rs[rs.length >> 1] : 140;
   TOP.uni = {
-    terrT: { value: TOP.terrT }, grassT: { value: TOP.grassT }, maskT: { value: G3.maskT },
+    terrT: { value: TOP.terrT }, grassT: { value: TOP.grassT }, maskT: { value: G3.maskT }, yelT: { value: G3.yelT },
     WH: { value: new THREE.Vector2(Wm, Hm) }, CN: { value: new THREE.Vector2(m.W, m.H) }, CG: { value: new THREE.Vector2(GW, GH) }, cellM: { value: m.cell },
     hocC: { value: m.hoc || (m.kind === 0 ? 4 : m.kind === 1 ? 13 : 45) }, tz: { value: m.zone }, hRange: { value: Math.max(0.01, T.hHi - T.hLo) },
     contour: { value: store.get("contour", 1) * 0.6 }, roughMM: { value: roughMed }, guide: { value: new THREE.Vector4() }, guideOn: { value: 0 }, ppm: { value: 20 }, time: { value: 0 }, gs: { value: gs }, gm: { value: gm },
@@ -484,7 +486,7 @@ function drawTop() {
   c.position.set(TOP.cx, 200, TOP.cy); c.lookAt(TOP.cx, 0, TOP.cy); c.updateProjectionMatrix();
   // Klippesporet til grafikkortet
   const now = performance.now();
-  if (M.maskDirty && now - M.maskAt > 60) { G.maskT.needsUpdate = true; M.maskDirty = false; M.maskAt = now; }
+  if (M.maskDirty && now - M.maskAt > 60) { G.maskT.needsUpdate = true; M.maskDirty = false; M.maskAt = now; if (M.yelDirty && G.yelT) { G.yelT.needsUpdate = true; M.yelDirty = false; } }
   TOP.uni.ppm.value = ppm * Math.min(2, devicePixelRatio || 1);
   TOP.uni.time.value = now / 1000;
   if (M.guide) { TOP.uni.guide.value.set(...M.guide); TOP.uni.guideOn.value = Math.min(1, TOP.uni.guideOn.value + dt * 2); } else TOP.uni.guideOn.value = 0;
