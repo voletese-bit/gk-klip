@@ -131,6 +131,24 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line2);b
 #setup .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #ffffff14}
 #setup .row b{font-size:14px;color:#f2f6ee} #setup .row small{display:block;font-size:11.5px;color:#a9b6a6;font-weight:500;margin-top:2px}
 #setup .row .btn{min-width:118px;text-align:center}
+#spd{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+#spd small{font:800 10px/1 var(--cond);letter-spacing:.14em;color:#f2c860;text-shadow:0 1px 3px #000}
+#spd div{display:flex;gap:4px}
+#spd .btn{width:36px;padding:8px 0;text-align:center;background:#0a120d99;font-weight:800}
+#spd .btn.on{background:#f2c860;color:#10200e;border-color:#ffe6a6}
+#mow.left #spd{align-items:flex-start}
+/* 25.12.2026 (Dennis: "ens navn og titel skal vises, når man kører klipper – så man kan se, at det er dig, hvis du streamer eller tager billeder") */
+#who{position:absolute;left:12px;top:calc(112px + var(--safe-t));display:flex;align-items:center;gap:8px;background:#0a120dcc;border:1px solid #f2c86066;border-radius:999px;padding:4px 14px 4px 4px;pointer-events:none}
+#who .av{width:30px;height:30px;border-radius:50%;background:#f2c860;color:#10200e;font:800 13px/30px var(--cond);text-align:center}
+#who b{display:block;font:800 13.5px/1.1 var(--cond);letter-spacing:.04em;color:#fff}
+#who small{display:block;font-size:10.5px;color:#f2c860;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+#hoc{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+#hoc small{font:800 10px/1 var(--cond);letter-spacing:.14em;color:#f2c860;text-shadow:0 1px 3px #000}
+#hoc div{display:flex;align-items:center;gap:6px}
+#hoc .btn{width:40px;padding:8px 0;text-align:center}
+#hTxt{min-width:64px;text-align:center;font:800 17px/1 var(--cond);color:#fff;background:#0a120dcc;border:1px solid #ffffff33;border-radius:10px;padding:9px 6px}
+#hTxt.bad{color:#ffb38a;border-color:#ff8a5c}
+#mow.left #hoc{align-items:flex-start}
 #mow.left #stick{left:auto;right:22px}
 #mow.left #mowbtns{right:auto;left:12px;align-items:flex-start}
 #mow.left #deckBtn{right:auto;left:16px}
@@ -152,12 +170,16 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line2);b
   <canvas id="cv3"></canvas>
   <div id="hud"><button class="btn small ghost" id="mowBack" style="background:#0a120d99">‹</button><div class="bar"><i id="bar"></i></div><span class="pct" id="pct">0 %</span></div>
   <div id="mowinfo"></div>
+  <div id="who"><div class="av" id="whoAv"></div><div><b id="whoNm"></b><small id="whoTt"></small></div></div>
   <div id="lineq"></div>
   <canvas id="mini"></canvas>
   <div id="stick"><div id="knob"></div></div>
   <div id="mowbtns">
     <button class="btn ghost small" id="hBtn" style="background:#0a120d99;display:none">Højder: lidt</button>
+    <div id="spd"><small>FART</small><div><button class="btn ghost" data-s="0">1</button><button class="btn ghost" data-s="1">2</button><button class="btn ghost" data-s="2">3</button><button class="btn ghost" data-s="3">4</button></div></div>
+    <div id="hoc"><small>KLIPPEHØJDE</small><div><button class="btn ghost" id="hDn" style="background:#0a120d99">−</button><span id="hTxt">–</span><button class="btn ghost" id="hUp" style="background:#0a120d99">+</button></div></div>
     <button class="btn ghost small" id="setBtn" style="background:#0a120d99">⚙ Opsætning</button>
+    <small style="font:800 10px/1 var(--cond);letter-spacing:.14em;color:#f2c860;text-shadow:0 1px 3px #000;margin-bottom:-5px">ZOOM</small>
     <div id="zoom"><button class="btn ghost" id="zOut" style="background:#0a120d99">−</button><button class="btn ghost" id="zIn" style="background:#0a120d99">+</button></div>
     <button class="btn" id="mowDone">Aflever</button>
   </div>
@@ -165,7 +187,7 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line2);b
     <h3>OPSÆTNING</h3>
     <div class="row"><div><b>Klippeenheder</b><small>Automatik sænker og løfter selv. Uden automatik gør du det selv – og kan klippe forkert.</small></div><button class="btn ghost small" id="autoBtn">Automatik: til</button></div>
     <div class="row"><div><b>Kant</b><small>Hvor langt du må klippe ud over kanten, før græsset bliver gult. Jo mindre, jo flere point.</small></div><button class="btn ghost small" id="tolBtn">Fri kant</button></div>
-    <div class="row"><div><b>Fart</b><small>Rolig fart giver bløde sving og præcise kanter.</small></div><button class="btn ghost small" id="spdBtn">Fart: normal</button></div>
+    <div class="row"><div><b>Fart</b><small>Fire farter. Du kan også skifte med 1–4 på køreskærmen: hurtigt på trækkene, roligt i hjørnerne.</small></div><button class="btn ghost small" id="spdBtn">Fart 3 · normal</button></div>
     <div class="row"><div><b>Kamera</b><small>Zoom helt ned med + for præcisionsklip.</small></div><button class="btn ghost small" id="camBtn">Kamera</button></div>
     <div class="row"><div><b>Hånd</b><small>Bytter om på styrepind og knapper.</small></div><button class="btn ghost small" id="handBtn">Højre hånd</button></div>
     <div class="row" style="justify-content:flex-end"><button class="btn small" id="setClose">Færdig</button></div>
@@ -184,6 +206,14 @@ window.THREE = THREE; window.GLTFLoader = GLTFLoader; window.SkeletonUtils = Ske
 "use strict";
 const API = "https://wvrtaeefmjgyvxmumrgc.supabase.co/functions/v1/gk-api";
 const KIND = ["Greens", "Fairways", "Rough"];
+// 25.12.2026 (Dennis: "på opgavekortet må der stå, hvilken klippehøjde der skal klippes i – og den skal man selv indstille på
+// klipperen … skifter man fra fairway til forklæder, skal man huske at stille højden"): hver opgave har en klippehøjde, og
+// klipperen har sin egen indstilling, som bliver stående fra opgave til opgave. Klipper man i en forkert højde, tæller
+// strækningen ikke som rigtigt klippet – og klipper man for lavt, bliver græsset gult.
+const HOC_ZONE = { 0: 46, 1: 10, 2: 14, 3: 4, 4: 10, 5: 14, 6: 46 };            // rough · forklæde · fairway · green · teested (mm)
+const HOC_MACH = [{ lo: 2, hi: 12, st: 0.5, def: 6 }, { lo: 6, hi: 30, st: 1, def: 18 }, { lo: 20, hi: 100, st: 2, def: 60 }];   // greens-, fairway- og roughklipperen
+function reqHoc(job, zone) { const h = job && +job.hoc_mm; if (h > 0) return h; return HOC_ZONE[zone] !== undefined ? HOC_ZONE[zone] : HOC_ZONE[[3, 2, 0][job ? job.kind : 1]]; }
+function hocTxt(h) { return String(h).replace(".", ",") + " mm"; }
 // Klipperne: bredde (m) og fart (m/s). Låneklipperen fra klubben er smallere og langsommere.
 const OWN = { 0: { w: 0.56, v: 1.7 }, 1: { w: 2.5, v: 3.3 }, 2: { w: 3.4, v: 3.6 } };
 const LOAN = { 0: { w: 0.46, v: 1.15 }, 1: { w: 1.8, v: 2.2 }, 2: { w: 2.2, v: 2.4 } };
@@ -261,7 +291,7 @@ async function renderWall() {
   }
   if (me && me.current) {
     const c = me.current;
-    h += `<h2>Din opgave</h2><div class="card"><div class="job"><div class="th">${stripeArt(c.kind, (c.id || "").charCodeAt(0) || 7)}</div><div class="grow"><span class="tag k${c.kind}">${KIND[c.kind]}</span><div class="t">${esc(c.title)}</div><div class="meta">${esc(c.poster_name)} · ${Math.round(c.area_m2).toLocaleString("da-DK")} m²</div></div>
+    h += `<h2>Din opgave</h2><div class="card"><div class="job"><div class="th">${stripeArt(c.kind, (c.id || "").charCodeAt(0) || 7)}</div><div class="grow"><span class="tag k${c.kind}">${KIND[c.kind]}</span><div class="t">${esc(c.title)}</div><div class="meta">${esc(c.poster_name)} · ${Math.round(c.area_m2).toLocaleString("da-DK")} m²</div><div class="meta">Klippehøjde: <b style="color:#f2c860">${hocTxt(reqHoc(c, [3, 2, 0][c.kind]))}</b></div></div>
       <div class="act"><span class="pay">${kr(c.pay)}</span></div></div>
       <div class="row" style="margin-top:12px"><button class="btn grow" data-go="${c.id}">Fortsæt klipningen</button><button class="btn ghost small" data-drop="${c.id}">Opgiv</button></div></div>`;
   }
@@ -272,6 +302,7 @@ async function renderWall() {
     h += `<div class="card"><div class="job"><div class="th">${stripeArt(j.kind, (j.id || "").charCodeAt(1) || 11)}</div>
       <div class="grow">${isNew ? `<span class="tag new">Ny</span>` : ""}<span class="tag k${j.kind}">${KIND[j.kind]}</span><div class="t">${esc(j.title)}</div>
         <div class="meta">${esc(j.poster_name)} · ${Math.round(j.area_m2).toLocaleString("da-DK")} m² · sværhed${dots(diff)}</div>
+        <div class="meta">Klippehøjde: <b style="color:#f2c860">${hocTxt(reqHoc(j, [3, 2, 0][j.kind]))}</b> – stil den selv på klipperen</div>
         <div class="meta">${mowerFor(j.kind).own ? "Din egen klipper" : "Klubbens låneklipper – klubben tager 30 %"}</div></div>
       <div class="act"><span class="pay">${kr(j.pay)}</span><button class="btn small" data-take="${j.id}" ${me && me.current ? "disabled" : ""}>Tag den</button></div></div></div>`;
   }
@@ -471,7 +502,13 @@ function startMowing(map, job, practice) {
   octx.putImageData(img, 0, 0); o3ctx.putImageData(img3, 0, 0);
   mini.width = map.W; mini.height = map.H;
   const mw2 = Math.min(140, window.innerWidth * 0.36); mini.style.width = mw2 + "px"; mini.style.height = (mw2 * map.H / map.W) + "px";
-  document.getElementById("mowinfo").textContent = `${job.title} · ${mw.name} (${mw.w} m) · ${practice ? "øvebane" : kr(job.pay) + (mw.own ? "" : " – klubben tager 30 %")}`;
+  { const dn = me ? me.jobs_done : 0, rk = rankOf(dn), nm = id.name || "Greenkeeper";
+    document.getElementById("whoNm").textContent = nm; document.getElementById("whoAv").textContent = initials(nm);
+    document.getElementById("whoTt").textContent = rk.name + (dn ? " · " + dn + " klip" : ""); }
+  M.req = reqHoc(job, map.zone);
+  { const r = HOC_MACH[map.kind] || HOC_MACH[1]; M.hoc = Math.max(r.lo, Math.min(r.hi, +store.get("hoc_" + map.kind, r.def) || r.def)); }
+  showHoc();
+  document.getElementById("mowinfo").textContent = `${job.title} · klip i ${hocTxt(M.req)} · ${mw.name} (${mw.w} m) · ${practice ? "øvebane" : kr(job.pay) + (mw.own ? "" : " – klubben tager 30 %")}`;
   mowEl.style.display = "block";
   document.getElementById("lineq").textContent = "";
   setDeck(true);
@@ -560,7 +597,8 @@ function edgeCheck(x0, y0, x1, y1) {
 // Præcisionspoint for en klipning: arealet, ganget med kantens sværhedsgrad, minus 2 % for hver meter gul kant (mindst 20 %)
 function precPoints() {
   const m2 = M.cutN * M.map.cell * M.map.cell;
-  return Math.round(m2 / 10 * TOLMUL[TOL] * Math.max(0.2, 1 - (M.yelM || 0) * 0.02));
+  const right = M.cutM > 0 ? 1 - (M.wrongM || 0) / M.cutM : 1;      // andelen klippet i den rigtige højde
+  return Math.round(m2 / 10 * TOLMUL[TOL] * Math.max(0.2, 1 - (M.yelM || 0) * 0.02) * Math.max(0.2, right));
 }
 
 // Styrepinden: peg i den retning, klipperen skal køre (længden = farten)
@@ -611,12 +649,15 @@ let AUTO = store.get("auto", 1) ? 1 : 0;
 //    kanten end det, bliver græsset gult dér.
 //  · Fart: rolig, normal eller hurtig.  · Hånd: højre eller venstre (styrepind og knapper bytter side).
 const TOLMUL = [1.0, 4.0, 3.2, 2.6, 2.2, 1.9, 1.7, 1.5, 1.4, 1.3, 1.2];   // [fri, 1 cm, 2 cm … 10 cm]
-let TOL = Math.max(0, Math.min(10, store.get("tol", 0) | 0)), SPD = Math.max(0, Math.min(2, store.get("spd", 1) | 0)), LEFT = store.get("left", 0) ? 1 : 0;
-const SPDN = ["rolig", "normal", "hurtig"], SPDF = [0.45, 0.75, 1.0];
+let TOL = Math.max(0, Math.min(10, store.get("tol", 0) | 0)), SPD = Math.max(0, Math.min(3, store.get("spd4", 2) | 0)), LEFT = store.get("left", 0) ? 1 : 0;
+// 25.12.2026 (Dennis: "tre eller fire hastigheder, man kan vælge inde i selve spillet – hurtigt på trækkene, og sænk farten i
+// hjørnerne"): fire farter, valgt med knapperne 1–4 på køreskærmen (og i opsætningen). 3 er den gamle fart.
+const SPDN = ["1 · kryb", "2 · rolig", "3 · normal", "4 · hurtig"], SPDF = [0.35, 0.6, 1.0, 1.3];
 function mulTxt(t) { return "×" + TOLMUL[t].toFixed(1).replace(".", ","); }
 function applySetup() {
   document.getElementById("tolBtn").textContent = TOL ? `${TOL} cm  ·  ${mulTxt(TOL)}` : "Fri kant  ·  ×1,0";
-  document.getElementById("spdBtn").textContent = "Fart: " + SPDN[SPD];
+  document.getElementById("spdBtn").textContent = "Fart " + SPDN[SPD];
+  document.querySelectorAll("#spd .btn").forEach((b) => b.classList.toggle("on", +b.dataset.s === SPD));
   document.getElementById("handBtn").textContent = LEFT ? "Venstre hånd" : "Højre hånd";
   mowEl.classList.toggle("left", !!LEFT);
 }
@@ -626,7 +667,8 @@ document.getElementById("tolBtn").onclick = () => {
   if (M && M.cutN > 0) { say("Kanten vælges, før du begynder at klippe – den kan ikke ændres midt i en opgave."); return; }
   TOL = TOL === 0 ? 10 : TOL === 1 ? 0 : TOL - 1; store.set("tol", TOL); applySetup();
 };
-document.getElementById("spdBtn").onclick = () => { SPD = (SPD + 1) % 3; store.set("spd", SPD); applySetup(); };
+document.getElementById("spdBtn").onclick = () => { SPD = (SPD + 1) % 4; store.set("spd4", SPD); applySetup(); };
+document.querySelectorAll("#spd .btn").forEach((b) => b.addEventListener("pointerdown", (e) => { e.preventDefault(); SPD = +b.dataset.s; store.set("spd4", SPD); applySetup(); }));
 document.getElementById("handBtn").onclick = () => { LEFT = LEFT ? 0 : 1; store.set("left", LEFT); applySetup(); };
 function applyAuto() {
   document.getElementById("autoBtn").textContent = "Automatik: " + (AUTO ? "til" : "fra");
@@ -634,7 +676,23 @@ function applyAuto() {
 }
 document.getElementById("autoBtn").onclick = () => { AUTO = AUTO ? 0 : 1; store.set("auto", AUTO); applyAuto(); say(AUTO ? "Automatik: klippeenhederne sænker og løfter sig selv." : "Du styrer selv: tryk på den store knap for at sænke og hæve klippeenhederne."); };
 applyAuto(); applySetup();
+function showHoc() {
+  if (!M) return;
+  const e = document.getElementById("hTxt");
+  e.textContent = hocTxt(M.hoc); e.classList.toggle("bad", M.hoc !== M.req);
+}
+function setHoc(dir) {
+  if (!M) return;
+  if (AUTO) { AUTO = 0; store.set("auto", 0); applyAuto(); say("Automatikken er slået fra – nu stiller du selv klippehøjden."); }
+  const r = HOC_MACH[M.map.kind] || HOC_MACH[1];
+  M.hoc = Math.max(r.lo, Math.min(r.hi, Math.round((M.hoc + dir * r.st) / r.st) * r.st));
+  store.set("hoc_" + M.map.kind, M.hoc);
+  showHoc();
+}
+document.getElementById("hDn").onclick = () => setHoc(-1);
+document.getElementById("hUp").onclick = () => setHoc(1);
 function autoDeck(dt) {
+  if (AUTO && M && M.hoc !== M.req) { M.hoc = M.req; showHoc(); }      // fuld automatik stiller også klippehøjden
   if (!AUTO || !M) return;
   const m = M.map, ax = M.x + Math.cos(M.h) * 0.6, ay = M.y + Math.sin(M.h) * 0.6;
   const cx = Math.floor(ax / m.cell), cy = Math.floor(ay / m.cell);
@@ -693,7 +751,7 @@ function frame(t) {
   { const tr = terrainAt(M.x, M.y), gr = tr.gx * Math.cos(M.h) + tr.gy * Math.sin(M.h); want *= Math.max(0.55, Math.min(1.2, 1 - gr * 2.2 * Math.sign(want || 1))); }
   autoDeck(dt);
   if (!M.deck && M.pendRun) { let d = M.h - M.pendRun.h; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; if (Math.abs(d) > 0.9) { M.run = M.pendRun; M.pendRun = null; endRun(d); } }
-  want *= SPDF[SPD] / 0.75;                      // valgt fart (rolig · normal · hurtig)
+  want *= SPDF[SPD];                             // valgt fart (1 kryb · 2 rolig · 3 normal · 4 hurtig)
   if (!M.deck) want *= 1.3;                      // med klippeenhederne oppe kører den lidt hurtigere
   M.v += (want - M.v) * Math.min(1, dt * 3);
   if (Math.abs(M.v) > 0.02) {
@@ -705,6 +763,13 @@ function frame(t) {
         runTrack(M.x, M.y, nx, ny, M.v > 0.05 && M.cutN >= cut0);
         maskSeg(M.x, M.y, nx, ny);
         edgeCheck(M.x, M.y, nx, ny);
+        // klippehøjden: forkert højde tæller som forkert klippet; for lavt giver gult græs i hele klippebredden
+        if (M.cutN > cut0 || M.hoc !== M.req) {
+          const sl = Math.hypot(nx - M.x, ny - M.y);
+          if (tgtAt(nx, ny) >= 0.5) { M.cutM = (M.cutM || 0) + sl; if (M.hoc !== M.req) M.wrongM = (M.wrongM || 0) + sl; }
+          if (M.hoc < M.req && M.yg && tgtAt(nx, ny) >= 0.5) { M.yg.globalAlpha = 0.5; M.yg.beginPath(); M.yg.arc(nx * M.yppm, ny * M.yppm, Math.max(1.2, M.mw.w * 0.5 * M.yppm), 0, 6.283); M.yg.fill(); M.yg.globalAlpha = 1; M.yelDirty = true; }
+          if (M.hoc !== M.req && (!M.hocWarn || t - M.hocWarn > 6000)) { M.hocWarn = t; say(`Klippehøjden står på ${hocTxt(M.hoc)} – opgaven skal klippes i ${hocTxt(M.req)}.`); }
+        }
       }
       M.x = nx; M.y = ny;
       const lp = M.pts.length ? M.pts[M.pts.length - 1] : null;
@@ -1175,8 +1240,8 @@ async function submit() {
   if (!M) return;
   const p = M.needN ? M.cutN / M.needN : 0;
   const lg = lineGrade();
-  const pp = precPoints(), yel = Math.round(M.yelM || 0);
-  if (!confirm(`Aflever med ${Math.floor(p * 100)} % klippet?` + (lg !== null ? `\nLige striber: ${lg} %` : "") + `\nPræcisionspoint: ${pp}  (kant: ${TOL ? TOL + " cm" : "fri"} ${mulTxt(TOL)}${TOL ? ", gul kant: " + yel + " m" : ""})` + (M.practice ? "" : `\nDu får ca. ${kr(M.job.pay * p * (M.mw.own ? 1 : 0.7))}.`))) return;
+  const pp = precPoints(), yel = Math.round(M.yelM || 0), hocOk = M.cutM > 0 ? Math.round((1 - (M.wrongM || 0) / M.cutM) * 100) : 100;
+  if (!confirm(`Aflever med ${Math.floor(p * 100)} % klippet?` + (lg !== null ? `\nLige striber: ${lg} %` : "") + `\nRigtig klippehøjde (${hocTxt(M.req)}): ${hocOk} %` + `\nPræcisionspoint: ${pp}  (kant: ${TOL ? TOL + " cm" : "fri"} ${mulTxt(TOL)}${TOL ? ", gul kant: " + yel + " m" : ""})` + (M.practice ? "" : `\nDu får ca. ${kr(M.job.pay * p * (M.mw.own ? 1 : 0.7))}.`))) return;
   const cutM2 = M.cutN * M.map.cell * M.map.cell;
   try {
     let r;
