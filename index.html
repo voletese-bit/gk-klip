@@ -146,6 +146,12 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line2);b
 #pop.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #pop small{display:block;font-size:14px;color:#f2c860;margin-top:4px;letter-spacing:.12em}
 #mow.auto #hoc{display:none}
+/* 25.12.2026 (Dennis: "redigerbart, så man kan flytte det, som man har lyst"): i flyttetilstand kan styrepind og knapper trækkes rundt */
+#moveBar{position:absolute;left:12px;right:12px;top:calc(8px + var(--safe-t));display:none;align-items:center;gap:8px;background:#0b140ef2;border:1px solid #f2c860;border-radius:14px;padding:8px 10px;z-index:9}
+#moveBar span{flex:1;font:800 13px/1.2 var(--cond);letter-spacing:.06em;color:#f2c860}
+#mow.edit #moveBar{display:flex}
+#mow.edit .mv{outline:2px dashed #f2c860;outline-offset:4px;touch-action:none}
+#mow.edit .mv *{pointer-events:none}
 #cardBtn{position:absolute;left:12px;top:calc(92px + var(--safe-t));background:#0a120dcc}
 #jobcard{position:absolute;left:14px;right:14px;top:calc(134px + var(--safe-t));display:none;background:#f4efe0;color:#1c2418;border-radius:14px;padding:14px 16px 10px;box-shadow:0 10px 40px #000a;z-index:5}
 #jobcard h3{margin:0 0 8px;font:800 15px/1 var(--cond);letter-spacing:.14em;color:#5b4a14}
@@ -185,6 +191,7 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line2);b
   <canvas id="cv3"></canvas>
   <div id="hud"><button class="btn small ghost" id="mowBack" style="background:#0a120d99">‹</button><div class="bar"><i id="bar"></i></div><span class="pct" id="pct">0 %</span></div>
   <div id="mowinfo" style="display:none"></div>
+  <div id="moveBar"><span>Træk i det, du vil flytte</span><button class="btn ghost small" id="moveReset">Nulstil</button><button class="btn small" id="moveDone">Færdig</button></div>
   <div id="rest"><i id="restA">➤</i><span id="restT"></span></div>
   <div id="pop"></div>
   <button class="btn ghost small" id="cardBtn">📋 Arbejdskort</button>
@@ -209,6 +216,7 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line2);b
     <div class="row"><div><b>Fart</b><small>Fire farter. Du kan også skifte med 1–4 på køreskærmen: hurtigt på trækkene, roligt i hjørnerne.</small></div><button class="btn ghost small" id="spdBtn">Fart 3 · normal</button></div>
     <div class="row"><div><b>Kamera</b><small>Zoom helt ned med + for præcisionsklip.</small></div><button class="btn ghost small" id="camBtn">Kamera</button></div>
     <div class="row"><div><b>Hånd</b><small>Bytter om på styrepind og knapper.</small></div><button class="btn ghost small" id="handBtn">Højre hånd</button></div>
+    <div class="row"><div><b>Knappernes plads</b><small>Træk styrepind og knapper derhen, hvor de passer til dine hænder.</small></div><button class="btn ghost small" id="moveBtn">Flyt knapper</button></div>
     <div class="row" style="justify-content:flex-end"><button class="btn small" id="setClose">Færdig</button></div>
   </div>
   <button id="deckBtn" class="deck on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 15h16M6 15v3M18 15v3M9 15V9h6v6"/><path id="deckArrow" d="M12 3v4M9.5 5.5 12 3l2.5 2.5"/></svg><span id="deckTxt">Klipper</span></button>
@@ -230,7 +238,7 @@ const KIND = ["Greens", "Fairways", "Rough"];
 // klipperen har sin egen indstilling, som bliver stående fra opgave til opgave. Klipper man i en forkert højde, tæller
 // strækningen ikke som rigtigt klippet – og klipper man for lavt, bliver græsset gult.
 const HOC_ZONE = { 0: 46, 1: 10, 2: 14, 3: 4, 4: 10, 5: 25, 6: 46 };            // rough · forklæde · fairway · green · teested (mm)
-const HOC_MACH = [{ lo: 2, hi: 12, st: 0.5, def: 6 }, { lo: 6, hi: 30, st: 1, def: 18 }, { lo: 20, hi: 100, st: 1, def: 60 }];   // greens-, fairway- og roughklipperen
+const HOC_MACH = [{ lo: 2, hi: 12, st: 0.5, def: 6 }, { lo: 6, hi: 60, st: 1, def: 18 }, { lo: 20, hi: 100, st: 1, def: 60 }];   // greens-, fairway- og roughklipperen
 function reqHoc(job, zone) { const h = job && (+job.hoc_mm || +HOCS[job.id]); if (h > 0) return h; return HOC_ZONE[zone] !== undefined ? HOC_ZONE[zone] : HOC_ZONE[[3, 2, 0][job ? job.kind : 1]]; }
 function hocTxt(h) { return String(h).replace(".", ",") + " mm"; }
 // Klipperne: bredde (m) og fart (m/s). Låneklipperen fra klubben er smallere og langsommere.
@@ -724,6 +732,29 @@ function applySetup() {
 document.getElementById("setBtn").onclick = () => { const e = document.getElementById("setup"); e.style.display = e.style.display === "block" ? "none" : "block"; };
 document.getElementById("cardBtn").onclick = () => { const e = document.getElementById("jobcard"); e.style.display = e.style.display === "block" ? "none" : "block"; };
 document.getElementById("cardClose").onclick = () => { document.getElementById("jobcard").style.display = "none"; };
+// Flyt knapper: hver flytbar ting har sin egen forskydning (gemt på telefonen), lagt oven i den faste plads
+{ const MV = ["stick", "deckBtn", "mowbtns", "who", "cardBtn", "mini"], off = store.get("mv", {}) || {};
+  const put = (id) => { const e = document.getElementById(id), o = off[id]; if (e) e.style.transform = o ? `translate(${o[0]}px,${o[1]}px)` : ""; };
+  MV.forEach((id) => { const e = document.getElementById(id); if (e) { e.classList.add("mv"); put(id); } });
+  let drag = null;
+  mowEl.addEventListener("pointerdown", (ev) => {
+    if (!mowEl.classList.contains("edit")) return;
+    const el = ev.target.closest && ev.target.closest(".mv"); if (!el) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const o = off[el.id] || [0, 0]; drag = { id: el.id, pid: ev.pointerId, x: ev.clientX - o[0], y: ev.clientY - o[1] };
+  }, true);
+  window.addEventListener("pointermove", (ev) => {
+    if (!drag || ev.pointerId !== drag.pid) return;
+    const e = document.getElementById(drag.id); e.style.transform = ""; const r = e.getBoundingClientRect();      // den faste plads
+    let dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+    dx = Math.max(-r.left, Math.min(window.innerWidth - r.right, dx)); dy = Math.max(-r.top, Math.min(window.innerHeight - r.bottom, dy));      // bliv på skærmen
+    off[drag.id] = [Math.round(dx), Math.round(dy)]; put(drag.id);
+  });
+  const end = (ev) => { if (drag && ev.pointerId === drag.pid) { drag = null; store.set("mv", off); } };
+  window.addEventListener("pointerup", end); window.addEventListener("pointercancel", end);
+  document.getElementById("moveBtn").onclick = () => { document.getElementById("setup").style.display = "none"; mowEl.classList.add("edit"); };
+  document.getElementById("moveDone").onclick = () => { mowEl.classList.remove("edit"); store.set("mv", off); };
+  document.getElementById("moveReset").onclick = () => { for (const k of Object.keys(off)) delete off[k]; store.set("mv", off); MV.forEach(put); }; }
 document.getElementById("setClose").onclick = () => { document.getElementById("setup").style.display = "none"; };
 document.getElementById("tolBtn").onclick = () => {
   if (M && M.cutN > 0) { say("Kanten vælges, før du begynder at klippe – den kan ikke ændres midt i en opgave."); return; }
