@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Greenkeeper Klip</title>
+<title>Turf Playground Klip</title>
 <meta name="theme-color" content="#0f1a13">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -121,7 +121,7 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line2);b
 #zoom .btn{width:44px;padding:9px 0;text-align:center}
 #stick{position:absolute;left:22px;bottom:calc(26px + var(--safe-b));width:150px;height:150px;border-radius:50%;background:#ffffff14;border:1px solid #ffffff2a}
 #knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:#eef2eacc}
-#mowinfo{position:absolute;left:12px;right:12px;top:calc(46px + var(--safe-t));font-size:12px;color:#dfe8da;text-shadow:0 1px 3px #000}
+#mowinfo{position:absolute;left:12px;right:150px;top:calc(46px + var(--safe-t));font-size:13px;font-weight:600;color:#f2f6ee;text-shadow:0 1px 2px #000,0 0 8px #000}
 #lineq{position:absolute;left:12px;top:calc(84px + var(--safe-t));font-size:13px;font-weight:700;color:#f3efd8;text-shadow:0 1px 3px #000}
 #mini{position:absolute;right:12px;top:calc(64px + var(--safe-t));border:1px solid #ffffff40;border-radius:6px;background:#0008;image-rendering:pixelated}
 .hint{color:var(--muted);font-size:13px;margin:6px 0 0}
@@ -129,7 +129,7 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line2);b
 </head>
 <body>
 <header><div class="mark"><svg viewBox="0 0 24 24" fill="none"><path d="M3 18 9 4h3L6 18zM9 18l6-14h3l-6 14z" fill="#10200e" opacity=".85"/><circle cx="18.5" cy="17" r="2.2" fill="#fff"/></svg></div>
-  <div class="ttl"><h1>Greenkeeper Klip</h1><div class="sub">Det internationale hold</div></div><span class="wallet" id="wallet">–</span></header>
+  <div class="ttl"><h1>Turf Playground <span style="color:#f2c860">Klip</span></h1><div class="sub">Det internationale hold</div></div><span class="wallet" id="wallet">–</span></header>
 <main id="main"></main>
 <nav id="nav">
   <button data-tab="wall" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>Væggen</button>
@@ -148,6 +148,7 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line2);b
   <div id="stick"><div id="knob"></div></div>
   <div id="mowbtns">
     <button class="btn ghost small" id="hBtn" style="background:#0a120d99;display:none">Højder: lidt</button>
+    <button class="btn ghost small" id="autoBtn" style="background:#0a120d99">Automatik: til</button>
     <button class="btn ghost small" id="camBtn" style="background:#0a120d99">Kamera</button>
     <div id="zoom"><button class="btn ghost" id="zOut" style="background:#0a120d99">−</button><button class="btn ghost" id="zIn" style="background:#0a120d99">+</button></div>
     <button class="btn" id="mowDone">Aflever</button>
@@ -557,8 +558,31 @@ function setDeck(on) {
   else M.pendRun = null;
   if (navigator.vibrate) navigator.vibrate(18);
 }
-document.getElementById("deckBtn").addEventListener("pointerdown", (e) => { e.preventDefault(); setDeck(!(M && M.deck)); });
-addEventListener("keydown", (e) => { if (e.key === " " && M) { e.preventDefault(); setDeck(!M.deck); } });
+// 25.12.2026 (Dennis: "man skal kunne vælge fuld automatik – men man skal også kunne vælge selv at sænke og hæve klippeledet,
+// så man også kan komme til at lave fejl"): med automatik sænker klippeenhederne sig selv, når maskinen kører ind på det, der
+// skal klippes, og løfter sig, når den kører ud igen. Uden automatik gør man det selv på den store knap – og kan klippe forkert.
+let AUTO = store.get("auto", 1) ? 1 : 0;
+function applyAuto() {
+  document.getElementById("autoBtn").textContent = "Automatik: " + (AUTO ? "til" : "fra");
+  document.getElementById("deckBtn").style.opacity = AUTO ? "0.55" : "1";
+}
+document.getElementById("autoBtn").onclick = () => { AUTO = AUTO ? 0 : 1; store.set("auto", AUTO); applyAuto(); say(AUTO ? "Automatik: klippeenhederne sænker og løfter sig selv." : "Du styrer selv: tryk på den store knap for at sænke og hæve klippeenhederne."); };
+applyAuto();
+function autoDeck(dt) {
+  if (!AUTO || !M) return;
+  const m = M.map, ax = M.x + Math.cos(M.h) * 0.6, ay = M.y + Math.sin(M.h) * 0.6;
+  const cx = Math.floor(ax / m.cell), cy = Math.floor(ay / m.cell);
+  const on = cx >= 0 && cy >= 0 && cx < m.W && cy < m.H && (m.cells[cy * m.W + cx] & 8) !== 0;
+  if (on === !!M.deck) { M.autoT = 0; return; }
+  M.autoT = (M.autoT || 0) + dt;
+  if (M.autoT > 0.15) { M.autoT = 0; setDeck(on); }
+}
+document.getElementById("deckBtn").addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  if (AUTO) { AUTO = 0; store.set("auto", 0); applyAuto(); say("Automatikken er slået fra – nu styrer du selv klippeenhederne."); }
+  setDeck(!(M && M.deck));
+});
+addEventListener("keydown", (e) => { if (e.key === " " && M) { e.preventDefault(); if (AUTO) { AUTO = 0; store.set("auto", 0); applyAuto(); } setDeck(!M.deck); } });
 
 function resize() {
   const d = window.devicePixelRatio || 1; cv.width = innerWidth * d; cv.height = innerHeight * d;
@@ -601,6 +625,7 @@ function frame(t) {
   }
   // Op ad bakke går det langsommere, ned ad lidt hurtigere
   { const tr = terrainAt(M.x, M.y), gr = tr.gx * Math.cos(M.h) + tr.gy * Math.sin(M.h); want *= Math.max(0.55, Math.min(1.2, 1 - gr * 2.2 * Math.sign(want || 1))); }
+  autoDeck(dt);
   if (!M.deck && M.pendRun) { let d = M.h - M.pendRun.h; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; if (Math.abs(d) > 0.9) { M.run = M.pendRun; M.pendRun = null; endRun(d); } }
   if (!M.deck) want *= 1.3;                      // med klippeenhederne oppe kører den lidt hurtigere
   M.v += (want - M.v) * Math.min(1, dt * 3);
