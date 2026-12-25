@@ -1100,6 +1100,25 @@ function loadMower(kind) {
   const use = (src) => {
     if (!G.mower || G.mowerKind !== kind) return;
     const inst = window.SkeletonUtils ? window.SkeletonUtils.clone(src) : src.clone(true);   // skelettet skal med i kopien
+    // 25.12.2026 (Dennis: "de rigtige Thomas Tigers-farver og et meget større logo på maskinerne"): lakken er orange, fælgene
+    // golfgrønne, og motorhjelmen bærer en grøn mærkeplade med det hvide logo – ovenpå og på begge sider (samme mål som i pc-spillet).
+    inst.traverse((o) => {
+      if (!o.isMesh) return;
+      const fix = (mt) => {
+        const n = mt.name || ""; if (!/Orange|Gul|Faelg/.test(n)) return mt;
+        const c = mt.clone(); c.color.setRGB(...(/Faelg/.test(n) ? [0.0, 0.14, 0.063] : [0.90, 0.20, 0.02])); return c;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material);
+    });
+    { const hd = { 1: [1.04, 1.00, 0.58, 1.10, 1.00, 1.34], 2: [1.10, 1.10, 0.70, 1.30, 0.98, 1.40] }[kind];
+      if (hd) {
+        if (!G.plateT) { G.plateT = new THREE.TextureLoader().load("models/tt_plade.png"); G.plateT.colorSpace = THREE.SRGBColorSpace; }
+        const pm = new THREE.MeshStandardMaterial({ map: G.plateT, roughness: 0.55, metalness: 0.0 });
+        const [w, l, h, cy, cz, top] = hd, ts = Math.min(w, l) * 0.78, ss = Math.min(l * 0.8, h * 0.92);
+        const tg = new THREE.PlaneGeometry(ts, ts); tg.rotateX(-Math.PI / 2); tg.rotateY(Math.PI);
+        const tp = new THREE.Mesh(tg, pm); tp.position.set(0, top + 0.006, -cy); inst.add(tp);
+        for (const sd of [-1, 1]) { const sg = new THREE.PlaneGeometry(ss, ss); sg.rotateY(sd * Math.PI / 2); const sp = new THREE.Mesh(sg, pm); sp.position.set(sd * (w / 2 + 0.006), cz, -cy); inst.add(sp); }
+      } }
     // Først i filens egne akser (frem = +Z, på tværs = X): find hjul og cylindre og deres aksler
     inst.updateMatrixWorld(true);
     const spin = [];
