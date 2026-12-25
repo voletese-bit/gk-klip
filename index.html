@@ -231,7 +231,7 @@ const KIND = ["Greens", "Fairways", "Rough"];
 // strækningen ikke som rigtigt klippet – og klipper man for lavt, bliver græsset gult.
 const HOC_ZONE = { 0: 46, 1: 10, 2: 14, 3: 4, 4: 10, 5: 14, 6: 46 };            // rough · forklæde · fairway · green · teested (mm)
 const HOC_MACH = [{ lo: 2, hi: 12, st: 0.5, def: 6 }, { lo: 6, hi: 30, st: 1, def: 18 }, { lo: 20, hi: 100, st: 2, def: 60 }];   // greens-, fairway- og roughklipperen
-function reqHoc(job, zone) { const h = job && +job.hoc_mm; if (h > 0) return h; return HOC_ZONE[zone] !== undefined ? HOC_ZONE[zone] : HOC_ZONE[[3, 2, 0][job ? job.kind : 1]]; }
+function reqHoc(job, zone) { const h = job && (+job.hoc_mm || +HOCS[job.id]); if (h > 0) return h; return HOC_ZONE[zone] !== undefined ? HOC_ZONE[zone] : HOC_ZONE[[3, 2, 0][job ? job.kind : 1]]; }
 function hocTxt(h) { return String(h).replace(".", ",") + " mm"; }
 // Klipperne: bredde (m) og fart (m/s). Låneklipperen fra klubben er smallere og langsommere.
 const OWN = { 0: { w: 0.56, v: 1.7 }, 1: { w: 2.5, v: 3.3 }, 2: { w: 3.4, v: 3.6 } };
@@ -252,6 +252,13 @@ async function api(action, body = {}) {
   let j; try { j = await r.json(); } catch { throw new Error("Serveren svarede ikke"); }
   if (j.error) throw new Error(j.error);
   return j;
+}
+// 25.12.2026: koblingen til banerne i pc-spillet (serverfunktionen gk-klip): klippehøjden fra banen, præcisionen tilbage til
+// baneejeren, tommel op og ranglisten over præcisionspoint.
+const KLIP = API.replace("gk-api", "gk-klip"), HOCS = {};
+async function klip(action, body = {}) {
+  const r = await fetch(KLIP, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, device: id.device, secret: id.secret, ...body }) });
+  const j = await r.json(); if (j.error) throw new Error(j.error); return j;
 }
 const kr = (v) => Math.round(v).toLocaleString("da-DK") + " kr";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -291,6 +298,7 @@ async function renderWall() {
   main.innerHTML = `<div class="empty">Henter væggen …</div>`;
   let wall = [], top = [];
   try { [wall, , top] = await Promise.all([api("job_wall").then((j) => j.jobs), loadMe(), api("top").then((j) => j.top || []).catch(() => [])]); } catch (e) { main.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  try { const ids = wall.map((j) => j.id).concat(me && me.current ? [me.current.id] : []); if (ids.length) Object.assign(HOCS, (await klip("hoc_hent", { jobs: ids })).hoc || {}); } catch {}
   const open = wall.filter((j) => !j.mine);
   const clubs = new Set(open.map((j) => j.poster_name)).size;
   const done = me ? me.jobs_done : 0, rk = rankOf(done);
@@ -378,6 +386,8 @@ async function renderMe() {
   const ach = [[me.jobs_done >= 1, "Første opgave"], [me.jobs_done >= 10, "10 opgaver"], [m2 >= 1000, "1.000 m²"], [m2 >= 10000, "1 hektar"], [me.mowers.length > 0, "Egen klipper"], [me.mowers.some((m) => m.source === "gave"), "Fik en gave"], [me.linked, "Koblet til spillet"]];
   main.innerHTML = `<div class="hero"><div class="hi">${rk.name}</div><div class="nm">${esc(me.name)}</div><div class="line">Medlem af det internationale hold af greenkeepere, der klipper hinandens baner.</div></div>
     <div class="stat" style="margin-top:10px"><div><span class="s">Konto</span><b>${kr(me.wallet)}</b></div><div><span class="s">Opgaver</span><b>${me.jobs_done}</b></div><div><span class="s">Klippet</span><b>${m2.toLocaleString("da-DK")} m²</b></div></div>
+    <h2>Præcision</h2><div class="card" id="precBox"><div class="s">Henter …</div></div>
+    <h2>Verdenskortet</h2><div class="card"><div class="s">Klipper du en bane, kan der stå "klippet af dig" ved banen på spillets verdenskort. Det sker kun, hvis du selv siger ja – og du kan altid tage det af igen.</div><button class="btn wide ghost" id="visBtn" style="margin-top:10px">Henter …</button></div>
     <h2>Mærker</h2><div class="ach">${ach.map(([g, t]) => `<span class="${g ? "got" : ""}">${g ? "✓ " : ""}${t}</span>`).join("")}</div>
     <h2>Dit navn på væggen</h2>
     <div class="card"><div class="row"><input id="nm" value="${esc(me.name)}" maxlength="32"><button class="btn small" id="nmSave">Gem</button></div></div>
@@ -388,6 +398,18 @@ async function renderMe() {
     <h2>Læg appen på hjemmeskærmen</h2>
     <div class="card s">iPhone: tryk på Del-knappen i Safari og vælg <b>Føj til hjemmeskærm</b>.<br>Android: tryk på ⋮ i Chrome og vælg <b>Installer app</b> / <b>Føj til startskærm</b>.</div>
     <p class="s" style="margin:6px 2px 0">Din bruger ligger på denne telefon. Kobl den til spillet, så du ikke mister den, hvis du sletter appen.</p>`;
+  { const GLOB = API.replace("gk-api", "gk-globus"), vb = document.getElementById("visBtn"); let vis = false;
+    const call = (action, extra = {}) => fetch(GLOB, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, device: id.device, secret: id.secret, ...extra }) }).then((r) => r.json());
+    const show = () => { vb.textContent = vis ? "✓ Mit navn står på kortet – tag det af" : "Sæt mit navn på kortet"; };
+    call("kort").then((j) => { vis = !!j.vis; show(); }).catch(() => { vb.textContent = "Kortet kunne ikke hentes"; });
+    vb.onclick = () => { call("vis_set", { vis: !vis }).then((j) => { if (j.error) { say(j.error); return; } vis = !!j.vis; show(); say(vis ? "Dit navn må nu stå på verdenskortet" : "Dit navn er taget af verdenskortet"); }).catch(() => say("Det lykkedes ikke – prøv igen")); }; }
+  klip("top").then((t) => {
+    const b = document.getElementById("precBox"); if (!b) return; const m = t.mit || {};
+    b.innerHTML = `<div class="stat"><div><span class="s">Point</span><b>${(m.points || 0).toLocaleString("da-DK")}</b></div><div><span class="s">👍 fra baneejere</span><b>${m.tommel || 0}</b></div><div><span class="s">Plads</span><b>${m.plads ? "nr. " + m.plads : "–"}</b></div></div>`
+      + `<div class="s" style="margin:10px 0 6px">Point får du for at klippe præcist: lille kant, ingen gule kanter og rigtig klippehøjde. En tommel op fra baneejeren tæller 50 point.</div>`
+      + (t.top || []).slice(0, 10).map((r, k) => `<div class="row" style="padding:5px 0;border-top:1px solid #ffffff14"><div class="grow"${r.mig ? ' style="color:#f2c860;font-weight:800"' : ""}>${k + 1}. ${esc(r.name)}</div><div class="s">${r.tommel ? "👍 " + r.tommel + " · " : ""}<b>${(r.points || 0).toLocaleString("da-DK")}</b></div></div>`).join("")
+      + (!(t.top || []).length ? `<div class="s">Ingen har afleveret med præcisionspoint endnu – bliv den første.</div>` : "");
+  }).catch(() => { const b = document.getElementById("precBox"); if (b) b.innerHTML = `<div class="s">Ranglisten kunne ikke hentes lige nu.</div>`; });
   document.getElementById("nmSave").onclick = async () => { try { const r = await api("rename", { name: document.getElementById("nm").value }); id.name = r.name; store.set("id", id); say("Navnet er gemt"); } catch (e) { say(e.message); } };
   const mk = document.getElementById("mkCode");
   if (mk) mk.onclick = async () => { try { const r = await api("link_code"); document.getElementById("codeBox").innerHTML = `<div class="code">${esc(r.code)}</div><div class="s" style="text-align:center">Gælder i 30 minutter</div>`; } catch (e) { say(e.message); } };
@@ -1322,6 +1344,7 @@ async function submit() {
       pts.forEach((q, k) => { dv.setFloat32(44 + k * 8, q ? q[0] : NaN, true); dv.setFloat32(48 + k * 8, q ? q[1] : NaN, true); });
       r = await api("job_submit", { id: M.job.id, strokes_b64: bytesToB64(u8), coverage: p, cut_m2: cutM2, mower: M.mw.id });
       store.set("prog_" + M.job.id, null);
+      klip("resultat", { job: M.job.id, points: pp, tol: TOL, yel_m: yel, hoc_pct: hocOk }).catch(() => {});
     }
     store.set("prec", (store.get("prec", 0) | 0) + pp);
     M = null; mowEl.style.display = "none"; document.getElementById("setup").style.display = "none";
