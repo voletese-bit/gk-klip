@@ -196,7 +196,7 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line2);b
   <div id="mowbtns">
     <button class="btn ghost small" id="hBtn" style="background:#0a120d99;display:none">Højder: lidt</button>
     <div id="spd"><small>FART</small><div><button class="btn ghost" data-s="0">1</button><button class="btn ghost" data-s="1">2</button><button class="btn ghost" data-s="2">3</button><button class="btn ghost" data-s="3">4</button></div></div>
-    <div id="hoc"><small>KLIPPEHØJDE</small><div><button class="btn ghost" id="hDn" style="background:#0a120d99">−</button><span id="hTxt">–</span><button class="btn ghost" id="hUp" style="background:#0a120d99">+</button></div></div>
+    <div id="hoc"><small id="hLab">KLIPPEHØJDE</small><div><button class="btn ghost" id="hDn" style="background:#0a120d99">−</button><span id="hTxt">–</span><button class="btn ghost" id="hUp" style="background:#0a120d99">+</button></div></div>
     <button class="btn ghost small" id="setBtn" style="background:#0a120d99">⚙ Opsætning</button>
     <small style="font:800 10px/1 var(--cond);letter-spacing:.14em;color:#f2c860;text-shadow:0 1px 3px #000;margin-bottom:-5px">ZOOM</small>
     <div id="zoom"><button class="btn ghost" id="zOut" style="background:#0a120d99">−</button><button class="btn ghost" id="zIn" style="background:#0a120d99">+</button></div>
@@ -430,6 +430,9 @@ function parseMap(bytes) {
     for (let i = 0; i < N; i++) { hgt[i] = dv.getInt16(o + 8 + i * 2, true) / 100; gmm[i] = dv.getUint16(o + 8 + N * 2 + i * 2, true) / 10; }
     map.ext = { hgt, gmm, lean: bytes.slice(o + 8 + N * 4, o + 8 + N * 5), leanS: bytes.slice(o + 8 + N * 5, o + 8 + N * 6) };
   }
+  // 25.12.2026: flere områder i én opgave – hvert felts egen klippehøjde i halve millimeter ("GKZ1", 0 = opgavens højde).
+  // Fairway og forklæde ligger i samme opgave, men skal klippes i hver sin højde: klipperen skal stilles om undervejs.
+  for (const q of [o + 8 + N * 6, o]) if (bytes.length >= q + 4 + N && String.fromCharCode(...bytes.subarray(q, q + 4)) === "GKZ1") { map.hz = bytes.slice(q + 4, q + 4 + N); break; }
   return map;
 }
 function b64ToBytes(s) { const b = atob(s); const o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o; }
@@ -471,7 +474,10 @@ function practiceMap(kind) {
   const dv = new DataView(header.buffer);
   const hoc = kind === 0 ? 4 : kind === 1 ? 13 : 45;
   dv.setUint16(4, W, true); dv.setUint16(6, H, true); dv.setFloat32(8, cell, true); header[20] = kind; header[21] = zoneT; dv.setFloat32(24, hoc, true); dv.setFloat32(28, need, true);
-  return { header, W, H, cell, kind, zone: zoneT, hoc, need, cells, seed };
+  // øvebanens fairway ender i et forklæde (9 mm) – så kan man øve at stille klippehøjden om undervejs
+  let hz = null;
+  if (kind === 1) { hz = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = Math.floor((W * cell - 28) / cell); x < W; x++) if (cells[y * W + x] & 8) hz[y * W + x] = 18; }
+  return { header, W, H, cell, kind, zone: zoneT, hoc, need, cells, seed, hz };
 }
 
 async function takeJob(jobId) {
@@ -548,13 +554,15 @@ function startMowing(map, job, practice) {
     document.getElementById("whoTt").textContent = rk.name + (dn ? " · " + dn + " klip" : ""); }
   // banens egen klippehøjde står i kortet fra pc-spillet (halve millimeter); ellers serverens tal eller zonens faste højde
   M.req = map.hoc > 0 && !practice ? Math.round(map.hoc * 2) / 2 : reqHoc(job, map.zone);
+  M.reqBase = M.req;
+  const hs = [M.req]; if (map.hz) for (let i = 0; i < map.hz.length; i++) if (map.hz[i] && (map.cells[i] & 8) && !hs.includes(map.hz[i] / 2)) hs.push(map.hz[i] / 2);
   { const r = HOC_MACH[map.kind] || HOC_MACH[1]; M.hoc = Math.max(r.lo, Math.min(r.hi, +store.get("hoc_" + map.kind, r.def) || r.def)); }
   showHoc();
   { const ln = (a, b) => `<div class="ln"><span>${a}</span><b>${b}</b></div>`;
     document.getElementById("jobcardB").innerHTML = `<div class="ttl">${esc(job.title)}</div>`
       + ln("Fra", esc(job.poster_name || (practice ? "Klubbens øvebane" : "–")))
       + ln("Skal klippes", map.zone === 5 ? "Fodboldbanen" : KIND[map.kind] || "–")
-      + ln("Klippehøjde", hocTxt(M.req))
+      + ln(hs.length > 1 ? "Klippehøjder" : "Klippehøjde", hs.map(hocTxt).join(" og ") + (hs.length > 1 ? " – stil om undervejs" : ""))
       + (job.area_m2 ? ln("Areal", Math.round(job.area_m2).toLocaleString("da-DK") + " m²") : "")
       + ln("Klipper", `${esc(mw.name)} (${String(mw.w).replace(".", ",")} m)`)
       + ln("Løn", practice ? "Øvebane – ingen løn" : kr(job.pay) + (mw.own ? "" : " – klubben tager 30 %"));
@@ -768,6 +776,7 @@ function showHoc() {
   if (!M) return;
   const e = document.getElementById("hTxt");
   e.textContent = hocTxt(M.hoc); e.classList.toggle("bad", M.hoc !== M.req);
+  document.getElementById("hLab").textContent = M.map.hz ? "KLIPPEHØJDE · HER " + hocTxt(M.req).toUpperCase() : "KLIPPEHØJDE";
 }
 function setHoc(dir) {
   if (!M) return;
@@ -852,6 +861,13 @@ function frame(t) {
         maskSeg(M.x, M.y, nx, ny);
         edgeCheck(M.x, M.y, nx, ny);
         // klippehøjden: forkert højde tæller som forkert klippet; for lavt giver gult græs i hele klippebredden
+        if (M.map.hz) {      // flere områder: kravet følger det område, klipperen står på
+          const ci = Math.floor(ny / M.map.cell) * M.map.W + Math.floor(nx / M.map.cell), cv = M.map.cells[ci];
+          if (cv !== undefined && (cv & 7) === M.map.zone && !(cv & 16)) {
+            const r = M.map.hz[ci] ? M.map.hz[ci] / 2 : M.reqBase;
+            if (r !== M.req) { M.req = r; if (AUTO) M.hoc = r; else { say(`Nyt område – her klippes der i ${hocTxt(r)}. Stil klippehøjden.`); buzz([40, 40, 40]); M.hocWarn = t; } showHoc(); }
+          }
+        }
         if (M.cutN > cut0 || M.hoc !== M.req) {
           const sl = Math.hypot(nx - M.x, ny - M.y);
           if (tgtAt(nx, ny) >= 0.5) { M.cutM = (M.cutM || 0) + sl; if (M.hoc !== M.req) M.wrongM = (M.wrongM || 0) + sl; }
@@ -1350,7 +1366,7 @@ async function submit() {
   const p = M.needN ? M.cutN / M.needN : 0;
   const lg = lineGrade();
   const pp = precPoints(), yel = Math.round(M.yelM || 0), hocOk = M.cutM > 0 ? Math.round((1 - (M.wrongM || 0) / M.cutM) * 100) : 100;
-  if (!confirm(`Aflever med ${Math.floor(p * 100)} % klippet?` + (lg !== null ? `\nLige striber: ${lg} %` : "") + `\nRigtig klippehøjde (${hocTxt(M.req)}): ${hocOk} %` + `\nPræcisionspoint: ${pp}  (kant: ${TOL ? TOL + " cm" : "fri"} ${mulTxt(TOL)}${TOL ? ", gul kant: " + yel + " m" : ""})` + (M.practice ? "" : `\nDu får ca. ${kr(M.job.pay * p * (M.mw.own ? 1 : 0.7))}.`))) return;
+  if (!confirm(`Aflever med ${Math.floor(p * 100)} % klippet?` + (lg !== null ? `\nLige striber: ${lg} %` : "") + `\nRigtig klippehøjde: ${hocOk} %` + `\nPræcisionspoint: ${pp}  (kant: ${TOL ? TOL + " cm" : "fri"} ${mulTxt(TOL)}${TOL ? ", gul kant: " + yel + " m" : ""})` + (M.practice ? "" : `\nDu får ca. ${kr(M.job.pay * p * (M.mw.own ? 1 : 0.7))}.`))) return;
   const cutM2 = M.cutN * M.map.cell * M.map.cell;
   try {
     let r;
