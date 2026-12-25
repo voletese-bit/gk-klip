@@ -106,7 +106,7 @@ void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xz; gl_Position
 
 const TOP_FS = `
 precision highp float;
-uniform sampler2D terrT, grassT, maskT, yelT;
+uniform sampler2D terrT, grassT, maskT, yelT, zoneT;
 uniform vec2 WH, CN, CG; uniform float cellM, hocC, tz, hRange, contour, ppm, time;
 uniform vec3 gs[11]; uniform float gm[11]; uniform vec4 guide; uniform float guideOn, roughMM;
 varying vec2 vP;
@@ -188,7 +188,7 @@ void main() {
   if (zone < 0.5 && mm > 60.0) mm *= 0.7 + 0.8 * n(wp / 6.0);        // roughen: tuer i mange højder – samme inden for og uden for kortet
   // Klippet her af dig?
   float cut = 0.0; vec2 cdir = vec2(1.0, 0.0);
-  if (!outside && abs(zone - tz) < 0.5 && bl < 0.5) {
+  if (!outside && (abs(zone - tz) < 0.5 || texture2D(zoneT, wp / WH).r > 0.5) && bl < 0.5) {      // også opgavens andre områder
     vec4 mk = texture2D(maskT, vec2(wp.x / WH.x, 1.0 - wp.y / WH.y));
     cut = smoothstep(0.15, 0.6, mk.a);
     if (mk.a > 0.01) cdir = normalize(mk.rg * 2.0 - 1.0 + vec2(1e-4));
@@ -403,7 +403,7 @@ function buildTop() {
   const rs = []; for (let i = 0; i < N; i += 7) if ((m.cells[i] & 7) === 0 && !(m.cells[i] & 16)) rs.push(T.gmm[i]);
   rs.sort((a, b) => a - b); const roughMed = rs.length ? rs[rs.length >> 1] : 140;
   TOP.uni = {
-    terrT: { value: TOP.terrT }, grassT: { value: TOP.grassT }, maskT: { value: G3.maskT }, yelT: { value: G3.yelT },
+    terrT: { value: TOP.terrT }, grassT: { value: TOP.grassT }, maskT: { value: G3.maskT }, yelT: { value: G3.yelT }, zoneT: { value: G3.zoneT },
     WH: { value: new THREE.Vector2(Wm, Hm) }, CN: { value: new THREE.Vector2(m.W, m.H) }, CG: { value: new THREE.Vector2(GW, GH) }, cellM: { value: m.cell },
     hocC: { value: m.hoc || (m.kind === 0 ? 4 : m.kind === 1 ? 13 : 45) }, tz: { value: m.zone }, hRange: { value: Math.max(0.01, T.hHi - T.hLo) },
     contour: { value: store.get("contour", 1) * 0.6 }, roughMM: { value: roughMed }, guide: { value: new THREE.Vector4() }, guideOn: { value: 0 }, ppm: { value: 20 }, time: { value: 0 }, gs: { value: gs }, gm: { value: gm },

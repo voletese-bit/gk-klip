@@ -230,7 +230,7 @@ const KIND = ["Greens", "Fairways", "Rough"];
 // klipperen har sin egen indstilling, som bliver stående fra opgave til opgave. Klipper man i en forkert højde, tæller
 // strækningen ikke som rigtigt klippet – og klipper man for lavt, bliver græsset gult.
 const HOC_ZONE = { 0: 46, 1: 10, 2: 14, 3: 4, 4: 10, 5: 25, 6: 46 };            // rough · forklæde · fairway · green · teested (mm)
-const HOC_MACH = [{ lo: 2, hi: 12, st: 0.5, def: 6 }, { lo: 6, hi: 30, st: 1, def: 18 }, { lo: 20, hi: 100, st: 2, def: 60 }];   // greens-, fairway- og roughklipperen
+const HOC_MACH = [{ lo: 2, hi: 12, st: 0.5, def: 6 }, { lo: 6, hi: 30, st: 1, def: 18 }, { lo: 20, hi: 100, st: 1, def: 60 }];   // greens-, fairway- og roughklipperen
 function reqHoc(job, zone) { const h = job && (+job.hoc_mm || +HOCS[job.id]); if (h > 0) return h; return HOC_ZONE[zone] !== undefined ? HOC_ZONE[zone] : HOC_ZONE[[3, 2, 0][job ? job.kind : 1]]; }
 function hocTxt(h) { return String(h).replace(".", ",") + " mm"; }
 // Klipperne: bredde (m) og fart (m/s). Låneklipperen fra klubben er smallere og langsommere.
@@ -465,7 +465,7 @@ function practiceMap(kind) {
       if (X < 6 || X > W * cell - 6 || Y < 3 || Y > H * cell - 3) z = 2;
     }
     let v = z & 7;
-    if (block) v |= 16; else if (z === zoneT) v |= 8;
+    if (block) v |= 16; else if (z === zoneT || (z === 1 && kind !== 1)) v |= 8;      // greens: forgreenen med · rough: first cut med
     cells[y * W + x] = v;
   }
   let need = 0; for (const v of cells) if (v & 8) need += cell * cell;
@@ -477,6 +477,7 @@ function practiceMap(kind) {
   // øvebanens fairway ender i et forklæde (9 mm) – så kan man øve at stille klippehøjden om undervejs
   let hz = null;
   if (kind === 1) { hz = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = Math.floor((W * cell - 28) / cell); x < W; x++) if (cells[y * W + x] & 8) hz[y * W + x] = 18; }
+  else { hz = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) if ((cells[i] & 8) && (cells[i] & 7) === 1) hz[i] = kind === 0 ? 20 : 50; }      // forgreen 10 mm · first cut 25 mm
   return { header, W, H, cell, kind, zone: zoneT, hoc, need, cells, seed, hz };
 }
 
@@ -626,7 +627,7 @@ function stamp(x0, y0, x1, y1) {
     const f = px * fx + py * fy, l = -px * fy + py * fx;
     if (f < -m.cell * 0.5 || f > L + m.cell * 0.5 || Math.abs(l) > hw) continue;
     const i = cy * m.W + cx, v = m.cells[i];
-    if (v & 16 || (v & 7) !== m.zone) continue;
+    if (v & 16 || ((v & 7) !== m.zone && !(v & 8))) continue;      // opgavens felter: zonen selv og de andre områder, kortet har mærket
     if (M.cut[i] === 255 && (v & 8)) { M.cutN++; M.cutFrame = (M.cutFrame || 0) + 1; }
     M.cut[i] = ang; setPix(i); changed = true;
   }
@@ -637,7 +638,7 @@ function stamp(x0, y0, x1, y1) {
 // glat imellem dem (samme glatte kant, som banen tegnes med), så der kan måles i centimeter.
 function tgtAt(x, y) {
   const m = M.map, u = x / m.cell - 0.5, v = y / m.cell - 0.5, i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0;
-  const ind = (i, j) => { if (i < 0 || j < 0 || i >= m.W || j >= m.H) return 0; const c = m.cells[j * m.W + i]; return (c & 7) === m.zone && !(c & 16) ? 1 : 0; };
+  const ind = (i, j) => { if (i < 0 || j < 0 || i >= m.W || j >= m.H) return 0; const c = m.cells[j * m.W + i]; return ((c & 7) === m.zone || (c & 8)) && !(c & 16) ? 1 : 0; };
   return (ind(i0, j0) * (1 - fu) + ind(i0 + 1, j0) * fu) * (1 - fv) + (ind(i0, j0 + 1) * (1 - fu) + ind(i0 + 1, j0 + 1) * fu) * fv;
 }
 function edgeCheck(x0, y0, x1, y1) {
@@ -863,7 +864,7 @@ function frame(t) {
         // klippehøjden: forkert højde tæller som forkert klippet; for lavt giver gult græs i hele klippebredden
         if (M.map.hz) {      // flere områder: kravet følger det område, klipperen står på
           const ci = Math.floor(ny / M.map.cell) * M.map.W + Math.floor(nx / M.map.cell), cv = M.map.cells[ci];
-          if (cv !== undefined && (cv & 7) === M.map.zone && !(cv & 16)) {
+          if (cv !== undefined && ((cv & 7) === M.map.zone || (cv & 8)) && !(cv & 16)) {
             const r = M.map.hz[ci] ? M.map.hz[ci] / 2 : M.reqBase;
             if (r !== M.req) { M.req = r; if (AUTO) M.hoc = r; else { say(`Nyt område – her klippes der i ${hocTxt(r)}. Stil klippehøjden.`); buzz([40, 40, 40]); M.hocWarn = t; } showHoc(); }
           }
@@ -1188,7 +1189,7 @@ function build3() {
   // De gule kanter (klippet for langt ud over kanten) og opgavens glatte kant
   if (G.yelT) G.yelT.dispose(); if (G.zoneT) G.zoneT.dispose();
   G.yelT = new THREE.CanvasTexture(M.yel); G.yelT.magFilter = G.yelT.minFilter = THREE.LinearFilter; G.yelT.generateMipmaps = false;
-  { const zb = new Uint8Array(m.W * m.H); for (let i = 0; i < zb.length; i++) { const c = m.cells[i]; zb[i] = (c & 7) === m.zone && !(c & 16) ? 255 : 0; }
+  { const zb = new Uint8Array(m.W * m.H); for (let i = 0; i < zb.length; i++) { const c = m.cells[i]; zb[i] = ((c & 7) === m.zone || (c & 8)) && !(c & 16) ? 255 : 0; }
     G.zoneT = new THREE.DataTexture(zb, m.W, m.H, THREE.RedFormat, THREE.UnsignedByteType); G.zoneT.magFilter = G.zoneT.minFilter = THREE.LinearFilter; G.zoneT.needsUpdate = true; }
   // Klippet græs: lysere og friskere end det uklippede (rough har ellers samme farve klippet og uklippet)
   const z = ZC[m.zone], rough = m.zone === 0 || m.zone === 6;
