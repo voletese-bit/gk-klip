@@ -1117,7 +1117,7 @@ function loadMower(kind) {
         const [w, l, h, cy, cz, top] = hd, ts = Math.min(w, l) * 0.78, ss = Math.min(l * 0.8, h * 0.92);
         const tg = new THREE.PlaneGeometry(ts, ts); tg.rotateX(-Math.PI / 2); tg.rotateY(Math.PI);
         const tp = new THREE.Mesh(tg, pm); tp.position.set(0, top + 0.006, -cy); inst.add(tp);
-        for (const sd of [-1, 1]) { const sg = new THREE.PlaneGeometry(ss, ss); sg.rotateY(sd * Math.PI / 2); const sp = new THREE.Mesh(sg, pm); sp.position.set(sd * (w / 2 + 0.006), cz, -cy); inst.add(sp); }
+        for (const sd of [-1, 1]) { const sg = new THREE.PlaneGeometry(ss, ss); sg.rotateY(sd * Math.PI / 2); const sp = new THREE.Mesh(sg, pm); sp.position.set(sd * (w / 2 + 0.03), cz, -cy); inst.add(sp); }
       } }
     // Først i filens egne akser (frem = +Z, på tværs = X): find hjul og cylindre og deres aksler
     inst.updateMatrixWorld(true);
